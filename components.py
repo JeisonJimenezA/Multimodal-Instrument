@@ -1,5 +1,22 @@
 """
-Componentes de interfaz de usuario reutilizables
+Reusable UI components for the Emotional Well-being Assessment System.
+
+This module provides a collection of custom UI components built with Pygame.
+These components are used across different screens of the application to maintain
+consistency and reduce code duplication.
+
+Components included:
+- Button: Interactive button with hover and active states
+- ProgressBar: Animated progress indicator
+- VideoPlayer: Custom video player with synchronized audio
+- Text rendering utilities for single and multiline text
+- Card drawing utilities with shadows and borders
+
+The components are designed to be resolution-independent and follow the application's
+design system defined in the config module.
+
+Author: Jeison Jimenez
+Date: October 2025
 """
 import pygame
 import cv2
@@ -7,7 +24,33 @@ import os
 from config import Colors, Typography
 
 class Button:
-    """Botón interactivo con estados hover/active"""
+    """
+    Interactive button with hover and active states.
+
+    This class implements a customizable button that responds to mouse interactions
+    and supports different visual states (idle, hover, active). It can display
+    multiline text and supports both regular and option-style buttons.
+
+    Attributes:
+        rect (pygame.Rect): The button's position and size
+        text (str): The text displayed on the button
+        font_size (int): Size of the button's text
+        is_option (bool): Whether this is an option-style button
+        corner_radius (int): Radius for rounded corners
+        is_hovered (bool): Current hover state
+        is_active (bool): Current active state
+        font (pygame.font.Font): Font object for text rendering
+
+    Args:
+        x (int): X-coordinate of the button's top-left corner
+        y (int): Y-coordinate of the button's top-left corner
+        width (int): Button width in pixels
+        height (int): Button height in pixels
+        text (str): Text to display on the button
+        font_size (int, optional): Text size. Defaults to Typography.BODY_MEDIUM
+        is_option (bool, optional): Whether this is an option button. Defaults to False
+        corner_radius (int, optional): Corner rounding radius. Defaults to 10
+    """
     def __init__(self, x, y, width, height, text, font_size=None, 
                  is_option=False, corner_radius=10):
         self.rect = pygame.Rect(x, y, width, height)
@@ -20,7 +63,11 @@ class Button:
         self.font = pygame.font.SysFont('Arial', self.font_size, bold=not is_option)
         
     def draw(self, screen):
-        """Dibuja el botón con el estado actual"""
+        """Draws the button in its current state.
+        
+        Args:
+            screen (pygame.Surface): The surface to draw the button on
+        """
         if self.is_active:
             color = Colors.BUTTON_ACTIVE
             text_color = (255, 255, 255)
@@ -46,33 +93,69 @@ class Button:
             y_offset += self.font_size
         
     def check_hover(self, pos):
-        """Actualiza estado hover"""
+        """Updates the button's hover state based on mouse position.
+        
+        Args:
+            pos (tuple): Current mouse position as (x, y) coordinates
+        """
         self.is_hovered = self.rect.collidepoint(pos)
         return self.is_hovered
         
     def check_click(self, pos):
-        """Verifica si se hizo clic"""
+        """Checks if the button was clicked.
+        
+        Args:
+            pos (tuple): Click position as (x, y) coordinates
+            
+        Returns:
+            bool: True if the button was clicked, False otherwise
+        """
         return self.rect.collidepoint(pos)
 
 
 class ProgressBar:
-    """Barra de progreso animada"""
+    """
+    Animated progress bar with percentage indicator.
+
+    This class implements a visual progress indicator that can be updated
+    dynamically. It includes a background track, a fill bar, and a percentage
+    text display.
+
+    Attributes:
+        rect (pygame.Rect): The progress bar's position and size
+        progress (float): Current progress value (0.0 to 1.0)
+        font (pygame.font.Font): Font object for percentage text
+
+    Args:
+        x (int): X-coordinate of the progress bar's top-left corner
+        y (int): Y-coordinate of the progress bar's top-left corner
+        width (int): Progress bar width in pixels
+        height (int): Progress bar height in pixels
+    """
     def __init__(self, x, y, width, height):
         self.rect = pygame.Rect(x, y, width, height)
         self.progress = 0
         self.font = pygame.font.SysFont('Arial', Typography.BODY_MEDIUM, bold=True)
         
     def update(self, progress):
-        """Actualiza el progreso (0.0 a 1.0)"""
+        """Updates the progress bar value.
+        
+        Args:
+            progress (float): Progress value between 0.0 and 1.0
+        """
         self.progress = max(0, min(1, progress))
         
     def draw(self, screen):
-        """Dibuja la barra de progreso"""
-        # Fondo
+        """Draws the progress bar on the screen.
+        
+        Args:
+            screen (pygame.Surface): The surface to draw the progress bar on
+        """
+        # Draw background with border
         pygame.draw.rect(screen, (217, 217, 217), self.rect, border_radius=5)
         pygame.draw.rect(screen, Colors.BORDER, self.rect, 2, border_radius=5)
         
-        # Progreso
+        # Draw progress bar fill
         if self.progress > 0:
             progress_rect = pygame.Rect(
                 self.rect.x, 
@@ -81,8 +164,6 @@ class ProgressBar:
                 self.rect.height
             )
             pygame.draw.rect(screen, Colors.PRIMARY, progress_rect, border_radius=5)
-        
-        # Texto
         percent_text = f"{int(self.progress * 100)}% completado"
         text_surf = self.font.render(percent_text, True, Colors.TEXT_DARK)
         text_rect = text_surf.get_rect(midtop=(self.rect.centerx, self.rect.bottom + 10))
@@ -90,7 +171,34 @@ class ProgressBar:
 
 
 class VideoPlayer:
-    """Reproductor de video con audio sincronizado"""
+    """
+    Video player with synchronized audio playback.
+
+    This class implements a custom video player that handles video and audio
+    synchronization using OpenCV for video and Pygame's mixer for audio.
+    It supports basic playback controls and maintains frame timing.
+
+    Attributes:
+        rect (pygame.Rect): The video player's position and size
+        cap (cv2.VideoCapture): OpenCV video capture object
+        current_frame (pygame.Surface): Currently displayed frame
+        playing (bool): Current playback state
+        video_path (str): Path to the video file
+        audio_path (str): Path to the audio file
+        audio_playing (bool): Current audio playback state
+        fps (float): Video frames per second
+        start_time (int): Playback start timestamp
+        frame_count (int): Current frame number
+        frame_delay (float): Time between frames
+        has_ended (bool): Whether playback has finished
+        total_frames (int): Total number of frames in video
+
+    Args:
+        x (int): X-coordinate of the player's top-left corner
+        y (int): Y-coordinate of the player's top-left corner
+        width (int): Player width in pixels
+        height (int): Player height in pixels
+    """
     def __init__(self, x, y, width, height):
         self.rect = pygame.Rect(x, y, width, height)
         self.cap = None
@@ -107,33 +215,42 @@ class VideoPlayer:
         self.total_frames = 0
         
     def load_video(self, video_path, audio_path=None):
-        """Carga y prepara video/audio para reproducción sincronizada"""
+        """Loads and prepares video/audio for synchronized playback.
+        
+        Args:
+            video_path (str): Path to the video file
+            audio_path (str, optional): Path to a separate audio file.
+                If None, audio from video file is used. Defaults to None.
+        
+        Returns:
+            bool: True if loading was successful, False otherwise
+        """
         if not os.path.exists(video_path):
             return False
             
-        # Limpiar recursos previos
+        # Release previous video and audio resources
         if self.cap:
             self.cap.release()
         if pygame.mixer.music.get_busy():
             pygame.mixer.music.stop()
         
-        # Cargar video
+        # Initialize video capture and properties
         self.cap = cv2.VideoCapture(video_path)
         self.video_path = video_path
         self.audio_path = audio_path
         self.frame_count = 0
         self.has_ended = False
         
-        # Configurar FPS
+        # Set video framerate
         self.fps = self.cap.get(cv2.CAP_PROP_FPS)
         if self.fps <= 0:
             self.fps = 30.0
         self.frame_delay = 1000.0 / self.fps
         
-        # Obtener total de frames
+        # Get video duration in frames
         self.total_frames = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT))
         
-        # Pre-cargar primer frame
+        # Load and prepare first frame
         ret, frame = self.cap.read()
         if ret:
             frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -142,19 +259,19 @@ class VideoPlayer:
         
         self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
         
-        # Inicializar mixer si es necesario
+        # Initialize audio system if needed
         if not pygame.mixer.get_init():
             pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=2048)
         
-        # Cargar audio
+        # Load audio file if available
         if audio_path and os.path.exists(audio_path):
             try:
                 pygame.mixer.music.load(audio_path)
             except Exception as e:
-                print(f"Error cargando audio: {e}")
+                print(f"Error loading audio: {e}")
                 return False
         
-        # Iniciar reproducción
+        # Start playback
         pygame.time.wait(50)
         self.playing = True
         self.start_time = pygame.time.get_ticks()
@@ -166,7 +283,14 @@ class VideoPlayer:
         return True
     
     def update(self):
-        """Actualiza frame según tiempo transcurrido"""
+        """Updates the current frame based on elapsed time.
+        
+        Updates video frame and audio playback position to maintain
+        synchronization. Should be called every frame.
+        
+        Returns:
+            bool: True if video is still playing, False if ended
+        """
         if not self.playing or not self.cap or not self.cap.isOpened():
             return self.playing
             
@@ -174,7 +298,7 @@ class VideoPlayer:
         elapsed = current_time - self.start_time
         expected_frame = int(elapsed * self.fps / 1000.0)
         
-        # Sincronización: saltar frames si es necesario
+        # Skip frames to maintain synchronization if needed
         frames_behind = expected_frame - self.frame_count
         if frames_behind > 0:
             for _ in range(min(frames_behind, 5)):
@@ -195,16 +319,19 @@ class VideoPlayer:
         return self.playing
     
     def restart(self):
-        """Reinicia el video desde el inicio"""
+        """Restarts the video from the beginning.
+        
+        Resets both video and audio playback position to the start.
+        """
         if not self.video_path or not os.path.exists(self.video_path):
             return False
         
-        # Detener reproducción actual
+        # Stop current audio playback
         if self.audio_playing and pygame.mixer.music.get_busy():
             pygame.mixer.music.stop()
             self.audio_playing = False
         
-        # Reiniciar video
+        # Reset video state and position
         if self.cap and self.cap.isOpened():
             self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
             self.frame_count = 0
@@ -212,7 +339,7 @@ class VideoPlayer:
             self.has_ended = False
             self.start_time = pygame.time.get_ticks()
             
-            # Leer primer frame
+            # Load and prepare first frame
             ret, frame = self.cap.read()
             if ret:
                 frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -234,7 +361,11 @@ class VideoPlayer:
         return False
         
     def draw(self, screen):
-        """Dibuja el frame actual"""
+        """Draws the current video frame.
+        
+        Args:
+            screen (pygame.Surface): The surface to draw the video frame on
+        """
         # Dibujar frame del video
         if self.current_frame:
             screen.blit(self.current_frame, self.rect)
@@ -269,7 +400,10 @@ class VideoPlayer:
                 pygame.draw.rect(screen, Colors.PRIMARY, progress_rect, border_radius=3)
     
     def stop(self):
-        """Detiene video y audio"""
+        """Stops video and audio playback.
+        
+        Releases all resources and stops playback immediately.
+        """
         if self.cap:
             self.cap.release()
         if self.audio_playing and pygame.mixer.music.get_busy():
@@ -278,12 +412,26 @@ class VideoPlayer:
         self.playing = False
 
 
-# ============================================
-# FUNCIONES HELPER PARA RENDERIZADO
-# ============================================
-
 def draw_text(screen, text, pos, font_size, color=Colors.TEXT_DARK, bold=False, center=False):
-    """Dibuja texto simple"""
+    """
+    Renders single-line text on the screen.
+
+    Args:
+        screen (pygame.Surface): Surface to draw on
+        text (str): Text to render
+        pos (tuple): (x, y) coordinates for text position
+        font_size (int): Size of the text in pixels
+        color (tuple, optional): RGB color tuple. Defaults to Colors.TEXT_DARK
+        bold (bool, optional): Whether to use bold font. Defaults to False
+        center (bool, optional): Whether to center-align text. Defaults to False
+
+    Returns:
+        pygame.Rect: Rectangle containing the rendered text
+
+    Note:
+        If center is True, pos represents the center point of the text.
+        If center is False, pos represents the top-left point.
+    """
     font = pygame.font.SysFont('Arial', font_size, bold=bold)
     text_surface = font.render(text, True, color)
     if center:
@@ -296,7 +444,20 @@ def draw_text(screen, text, pos, font_size, color=Colors.TEXT_DARK, bold=False, 
 
 def draw_multiline_text(screen, text, start_pos, font_size, max_width, 
                        color=Colors.TEXT_DARK, bold=False, center_x=False):
-    """Dibuja texto con saltos de línea automáticos y respeta \n"""
+    """Draws text with automatic line breaks while respecting manual \n breaks.
+    
+    Args:
+        text (str): The text to draw
+        surface (pygame.Surface): Surface to draw on
+        rect (pygame.Rect): Rectangle defining the text area
+        font (pygame.font.Font): Font to use for rendering
+        color (tuple): RGB color tuple for the text
+        aa (bool): Whether to use anti-aliasing
+        bkg (tuple, optional): Background color. None for transparent.
+    
+    Returns:
+        list: List of rendered text lines
+    """
     font = pygame.font.SysFont('Arial', font_size, bold=bold)
     # Primero dividimos por saltos de línea explícitos
     paragraphs = text.split('\n')
@@ -336,7 +497,25 @@ def draw_multiline_text(screen, text, start_pos, font_size, max_width,
 
 
 def draw_card(screen, x, y, width, height):
-    """Dibuja una tarjeta con sombra"""
+    """
+    Draws a card with a shadow effect.
+
+    Creates a visual card element with a drop shadow effect and rounded corners.
+    Used for content containers throughout the application.
+
+    Args:
+        screen (pygame.Surface): Surface to draw on
+        x (int): X-coordinate of the card's top-left corner
+        y (int): Y-coordinate of the card's top-left corner
+        width (int): Card width in pixels
+        height (int): Card height in pixels
+
+    Returns:
+        pygame.Rect: Rectangle representing the card's boundaries
+
+    Note:
+        The shadow is drawn offset by 5 pixels down and right from the card's position.
+    """
     # Sombra
     shadow_rect = pygame.Rect(x + 5, y + 5, width, height)
     pygame.draw.rect(screen, Colors.CARD_SHADOW, shadow_rect, border_radius=15)

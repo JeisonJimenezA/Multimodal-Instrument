@@ -1,12 +1,35 @@
 """
-Gestión de datos del experimento
+Module for managing experimental data collection, storage, and export.
+
+This module provides functionality for:
+- Managing participant data and responses
+- Storing questionnaire responses (PHQ-9 and GAD-7)
+- Recording interview data with audio/video files
+- Generating Excel reports with all collected data
+- Creating unique participant IDs
 """
 import os
 import pandas as pd
 from datetime import datetime
 
 class DataManager:
-    """Maneja guardado de respuestas y generación de Excel"""
+    """Manages the collection and storage of experimental data and generates Excel reports.
+    
+    This class handles storing participant demographic information, questionnaire responses,
+    interview recordings, and generating consolidated Excel reports with all collected data.
+    
+    Attributes:
+        participant_id (str): Unique identifier for the participant
+        timestamp (str): Timestamp when the session started
+        demo_info (dict): Demographic information about the participant
+        character (str): Selected virtual interviewer character
+        folder (str): Path to data storage folder for this participant
+        demographic_data (dict): Processed demographic information
+        phq9_data (list): List of PHQ-9 questionnaire responses
+        gad7_data (list): List of GAD-7 questionnaire responses
+        interview_data (list): List of interview responses with media files
+        scores_data (list): List of questionnaire total scores
+    """
     def __init__(self, participant_id, timestamp, demo_info, character):
         self.participant_id = participant_id
         self.timestamp = timestamp
@@ -14,12 +37,12 @@ class DataManager:
         self.character = character
         self.folder = f"data/{participant_id}_{timestamp}"
         
-        # Crear estructura de carpetas
+        # Create folder structure for data storage
         os.makedirs(self.folder, exist_ok=True)
         os.makedirs(f"{self.folder}/audio", exist_ok=True)
         os.makedirs(f"{self.folder}/video", exist_ok=True)
         
-        # Inicializar listas de datos
+        # Initialize data collection lists
         self.demographic_data = self._initialize_demographic_data()
         self.phq9_data = []
         self.gad7_data = []
@@ -27,7 +50,19 @@ class DataManager:
         self.scores_data = []
     
     def _initialize_demographic_data(self):
-        """Crea diccionario con datos demográficos"""
+        """Creates a dictionary with participant demographic information.
+        
+        Returns:
+            dict: Dictionary containing demographic data with keys:
+                - ID_Participante: Participant's unique identifier
+                - Timestamp: Session timestamp
+                - Edad: Age
+                - Sexo: Gender
+                - Programa: Academic program
+                - Semestre: Current semester
+                - Fecha_Registro: Registration date/time
+                - Personaje_Seleccionado: Selected virtual interviewer
+        """
         return {
             'ID_Participante': self.participant_id,
             'Timestamp': self.timestamp,
@@ -40,7 +75,14 @@ class DataManager:
         }
     
     def add_phq9_response(self, question_num, item_text, response_raw, response_value):
-        """Agrega respuesta de PHQ-9"""
+        """Adds a response to the PHQ-9 depression screening questionnaire.
+        
+        Args:
+            question_num (int): Question number in the PHQ-9
+            item_text (str): Full text of the question
+            response_raw (str): Raw text of participant's response
+            response_value (int): Numeric value of the response (0-3)
+        """
         self.phq9_data.append({
             'ID_Participante': self.participant_id,
             'Timestamp': self.timestamp,
@@ -51,7 +93,14 @@ class DataManager:
         })
     
     def add_gad7_response(self, question_num, item_text, response_raw, response_value):
-        """Agrega respuesta de GAD-7"""
+        """Adds a response to the GAD-7 anxiety screening questionnaire.
+        
+        Args:
+            question_num (int): Question number in the GAD-7
+            item_text (str): Full text of the question
+            response_raw (str): Raw text of participant's response
+            response_value (int): Numeric value of the response (0-3)
+        """
         self.gad7_data.append({
             'ID_Participante': self.participant_id,
             'Timestamp': self.timestamp,
@@ -62,7 +111,15 @@ class DataManager:
         })
     
     def add_interview_response(self, question_num, item_text, duration, audio_file, video_file):
-        """Agrega respuesta de entrevista"""
+        """Adds a recorded interview response with associated media files.
+        
+        Args:
+            question_num (int): Question number in the interview
+            item_text (str): Full text of the question
+            duration (float): Duration of the response in seconds
+            audio_file (str): Path to the audio recording file
+            video_file (str): Path to the video recording file
+        """
         self.interview_data.append({
             'ID_Participante': self.participant_id,
             'Timestamp': self.timestamp,
@@ -75,7 +132,12 @@ class DataManager:
         })
     
     def add_scores(self, phq9_total, gad7_total):
-        """Agrega puntajes totales"""
+        """Adds total scores for both screening questionnaires.
+        
+        Args:
+            phq9_total (int): Total score for PHQ-9 depression screening (0-27)
+            gad7_total (int): Total score for GAD-7 anxiety screening (0-21)
+        """
         self.scores_data.append({
             'ID_Participante': self.participant_id,
             'Timestamp': self.timestamp,
@@ -85,7 +147,18 @@ class DataManager:
         })
     
     def save_to_excel(self):
-        """Guarda todos los datos en archivo Excel"""
+        """Saves all collected data to an Excel file with multiple sheets.
+        
+        The Excel file includes separate sheets for:
+        - Demographic data
+        - PHQ-9 responses
+        - GAD-7 responses
+        - Interview responses with media file paths
+        - Total scores for both questionnaires
+        
+        Returns:
+            bool: True if save was successful, False if an error occurred
+        """
         try:
             excel_file = f"{self.folder}/datos_experimento_{self.participant_id}_{self.timestamp}.xlsx"
             
@@ -109,7 +182,15 @@ class DataManager:
 
 
 def get_next_participant_id():
-    """Genera el siguiente ID de participante"""
+    """Generates the next sequential participant ID.
+    
+    Creates a new participant ID in the format 'UTB_XXX' where XXX is a 
+    three-digit sequential number. The number is determined by scanning
+    existing data folders and incrementing the highest found number.
+    
+    Returns:
+        str: Next available participant ID in format 'UTB_XXX'
+    """
     if not os.path.exists('data'):
         os.makedirs('data')
         return 'UTB_001'

@@ -1,23 +1,57 @@
 """
-Sistema de Evaluacion de Bienestar Emocional
-Punto de entrada principal
+Emotional Well-being Assessment System.
+
+This module serves as the main entry point for the application. It orchestrates the flow
+of the experiment, managing different screens and data collection phases.
+
+The application follows a sequential flow:
+1. Demographic data collection
+2. Character selection
+3. Video interview with selected character
+4. Standardized questionnaires (PHQ-9 and GAD-7)
+5. Data storage and experiment completion
+
+The system uses Pygame for the graphical interface and implements a screen-based
+navigation system where each screen handles its own state and logic.
+
+Author: Jeison Jimenez
+Date: October 2025
 """
 import pygame
 import sys
 from datetime import datetime
 
-# Importar configuracion y componentes
+# Import application modules
 from config import *
 from screens import *
 from data_manager import DataManager, get_next_participant_id
 
 def main():
-    """Funcion principal que orquesta el flujo del experimento"""
+    """
+    Main function that orchestrates the experiment flow.
     
-    # Configurar pantalla
-    pygame.display.set_caption("Estudio de Bienestar Emocional")
+    This function manages the complete lifecycle of the experiment:
+    - Initializes the display and UI components
+    - Collects demographic information
+    - Handles character selection
+    - Conducts video interviews
+    - Administers psychological questionnaires
+    - Saves collected data
     
-    # FASE 1: DATOS DEMOGRAFICOS
+    The function implements a linear progression through different screens,
+    where each screen represents a specific phase of the experiment.
+    
+    Returns:
+        None. The function exits the application upon completion.
+    
+    Raises:
+        SystemExit: If the application is closed or encounters a critical error.
+    """
+    
+    # Configure display window
+    pygame.display.set_caption('Evaluación de Bienestar Emocional')
+    
+    # PHASE 1: Demographic Data Collection
     demo_screen = DemographicScreen(SCREEN)
     demo_info = demo_screen.run()
     

@@ -1,6 +1,23 @@
 """
-Pantallas de la interfaz del experimento
-Cada clase representa una pantalla completa con su propia lógica
+Screen management module for the Emotional Well-being Assessment System.
+
+This module implements the different screens used in the application, where each
+screen is represented by a class that handles its own state, logic, and rendering.
+The screens follow a common interface defined by the BaseScreen class.
+
+Screens implemented:
+- BaseScreen: Abstract base class for all screens
+- DemographicScreen: Collects participant demographic information
+- CharacterScreen: Character selection interface
+- InfoScreen: Generic information display with optional video
+- QuestionnaireScreen: Standardized questionnaire administration
+- InterviewScreen: Video/audio recording interface for interviews
+
+Each screen manages its own event handling, state updates, and rendering while
+maintaining consistent UI patterns defined in the components module.
+
+Author: Jeison Jimenez
+Date: October 2025
 """
 import pygame
 import os
@@ -12,7 +29,21 @@ from components import *
 
 
 class BaseScreen:
-    """Clase base para todas las pantallas"""
+    """
+    Base class for all application screens.
+
+    This abstract class defines the interface that all screen classes must implement.
+    It provides basic screen lifecycle management and common functionality.
+
+    Attributes:
+        screen (pygame.Surface): The main display surface
+        clock (pygame.time.Clock): Clock for controlling frame rate
+        running (bool): Flag indicating if the screen is active
+        result (Any): Data returned when the screen exits
+
+    Args:
+        screen (pygame.Surface): The main display surface to render on
+    """
     def __init__(self, screen):
         self.screen = screen
         self.clock = pygame.time.Clock()
@@ -43,7 +74,30 @@ class BaseScreen:
 
 
 class DemographicScreen(BaseScreen):
-    """Pantalla de datos demográficos"""
+    """
+    Screen for collecting participant demographic information.
+
+    This screen provides an interface for collecting basic demographic data
+    including age, gender, academic program, and semester. It uses interactive
+    selectors and text input fields.
+
+    Attributes:
+        current_input (str): Current value in the age input field
+        input_active (bool): Whether the age input field is selected
+        selected_gender (int): Index of selected gender option
+        selected_program (int): Index of selected program option
+        selected_semester (int): Index of selected semester option
+        gender_options (list): Available gender options
+        program_options (list): Available program options
+        semester_options (list): Available semester options
+        input_rect (pygame.Rect): Age input field boundaries
+        gender_rect (pygame.Rect): Gender selector boundaries
+        program_rect (pygame.Rect): Program selector boundaries
+        semester_rect (pygame.Rect): Semester selector boundaries
+        continue_button (Button): Continue button instance
+        cursor_visible (bool): Text cursor blink state
+        cursor_timer (int): Timer for cursor blinking
+    """
     def __init__(self, screen):
         super().__init__(screen)
         self.current_input = ""
@@ -56,7 +110,7 @@ class DemographicScreen(BaseScreen):
         self.program_options = ["Ingeniería de Sistemas", "Psicología", "Otro"]
         self.semester_options = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Egresado"]
         
-        # Crear componentes UI
+        # Initialize UI components and their positions
         center_x = SCREEN_WIDTH // 2
         self.input_rect = pygame.Rect(center_x - 200, int(SCREEN_HEIGHT * 0.35), 400, 50)
         self.gender_rect = pygame.Rect(center_x - 200, int(SCREEN_HEIGHT * 0.45), 400, 50)
@@ -72,7 +126,7 @@ class DemographicScreen(BaseScreen):
         mouse_pos = pygame.mouse.get_pos()
         current_time = pygame.time.get_ticks()
         
-        # Cursor parpadeante
+        # Toggle cursor visibility every 500ms
         if current_time - self.cursor_timer > 500:
             self.cursor_visible = not self.cursor_visible
             self.cursor_timer = current_time
@@ -94,7 +148,7 @@ class DemographicScreen(BaseScreen):
                     }
                     self.running = False
                 
-                # Selectores
+                # Handle option selectors clicks
                 center_x = SCREEN_WIDTH // 2
                 if self.gender_rect.collidepoint(event.pos):
                     direction = -1 if event.pos[0] < center_x else 1
@@ -127,15 +181,12 @@ class DemographicScreen(BaseScreen):
         draw_text(self.screen, "Por favor, ingresa tus datos:", (center_x, int(SCREEN_HEIGHT * 0.2)), 
                  Typography.BODY_MEDIUM, Colors.TEXT_DARK, False, True)
         
-        # Campo edad
+        # Draw input fields and selectors
         self._draw_input_field(self.input_rect, "Edad:", self.current_input, self.input_active, self.cursor_visible)
-        
-        # Selectores
         self._draw_selector(self.gender_rect, "Sexo:", self.gender_options[self.selected_gender])
         self._draw_selector(self.program_rect, "Programa:", self.program_options[self.selected_program])
         self._draw_selector(self.semester_rect, "Semestre:", self.semester_options[self.selected_semester])
         
-        # Botón
         self.continue_button.draw(self.screen)
     
     def _draw_input_field(self, rect, label, text, active, show_cursor):
@@ -155,7 +206,13 @@ class DemographicScreen(BaseScreen):
                            (cursor_x, rect.y + 10), (cursor_x, rect.y + 40), 2)
     
     def _draw_selector(self, rect, label, value):
-        """Helper para dibujar selector con flechas"""
+        """Helper method to draw a selector with arrow buttons.
+        
+        Args:
+            rect (pygame.Rect): Rectangle defining the selector area
+            label (str): Label text to display above the selector
+            value (str): Current selected value to display
+        """
         draw_text(self.screen, label, (rect.x, rect.y - 35), Typography.BODY_MEDIUM, Colors.TEXT_DARK, True)
         pygame.draw.rect(self.screen, Colors.SECONDARY, rect, border_radius=5)
         pygame.draw.rect(self.screen, Colors.BORDER, rect, 2, border_radius=5)
@@ -166,22 +223,43 @@ class DemographicScreen(BaseScreen):
 
 
 class CharacterScreen(BaseScreen):
-    """Pantalla de selección de personaje"""
+    """
+    Screen for character selection.
+
+    This screen displays available characters (Ana and David) and allows the user
+    to select one as their virtual interviewer. It handles image loading, scaling,
+    and interactive selection with hover effects.
+
+    Attributes:
+        ana_image (pygame.Surface): Scaled image of Ana
+        david_image (pygame.Surface): Scaled image of David
+        ana_rect (pygame.Rect): Click detection area for Ana
+        david_rect (pygame.Rect): Click detection area for David
+        images_loaded (bool): Whether character images loaded successfully
+        separation (int): Horizontal spacing between character images
+
+    Returns:
+        str: The name of the selected character ('Ana' or 'David')
+    """
     def __init__(self, screen):
         super().__init__(screen)
         self.load_character_images()
     
     def load_character_images(self):
-        """Carga imágenes de personajes"""
+        """Load and scale character profile images.
+        
+        Loads character images from assets and scales them according to screen size
+        while maintaining aspect ratio. Creates click detection areas for each character.
+        """
         try:
-            # Calcular tamaño basado en la resolución de la pantalla
-            # Usar el menor valor entre ancho y alto para mantener proporción
+            # Calculate size based on screen resolution
+            # Use smaller screen dimension to maintain proportions
             base_size = min(SCREEN_WIDTH, SCREEN_HEIGHT)
-            base_width = int(base_size * 0.35)  # Aumentado a 0.35 para imágenes más grandes
-            target_height = int(base_width * 16 / 9)
+            base_width = int(base_size * 0.35)  # Scale to 35% of screen dimension
+            target_height = int(base_width * 16 / 9)  # Maintain 16:9 aspect ratio
             
-            # Limitar el tamaño máximo para pantallas grandes
-            max_width = 700  # Aumentado el tamaño máximo a 700 píxeles
+            # Cap maximum size on large screens
+            max_width = 700  # Maximum width of 700 pixels
             if base_width > max_width:
                 base_width = max_width
                 target_height = int(max_width * 16 / 9)
@@ -264,7 +342,36 @@ class CharacterScreen(BaseScreen):
 
 
 class InfoScreen(BaseScreen):
-    """Pantalla informativa genérica con video opcional"""
+    """
+    Generic information screen with optional video playback.
+
+    This versatile screen is used throughout the application to display information,
+    instructions, and transitional content. It can optionally include a video
+    player with synchronized audio.
+
+    Args:
+        screen (pygame.Surface): The main display surface
+        title (str): Main title text
+        subtitle (str, optional): Subtitle text
+        body (str, optional): Main content text
+        button_text (str, optional): Text for the continue button
+        progress (float, optional): Progress value for progress bar (0.0 to 1.0)
+        show_video (bool, optional): Whether to show video content
+        video_type (str, optional): Type of video to show ('intro' or 'question')
+        video_key (str, optional): Key for specific question video
+        selected_character (str, optional): Selected character name for video content
+
+    Attributes:
+        title (str): Screen title
+        subtitle (str): Screen subtitle
+        body (str): Main content text
+        button_text (str): Continue button text
+        progress (float): Current progress value
+        show_video (bool): Whether video is enabled
+        video_player (VideoPlayer): Video player instance if enabled
+        button (Button): Continue button instance
+        replay_button (Button): Video replay button instance
+    """
     def __init__(self, screen, title, subtitle="", body="", button_text="CONTINUAR",
                  progress=None, show_video=False, video_type=None, video_key=None,
                  selected_character=None):
@@ -402,7 +509,36 @@ class InfoScreen(BaseScreen):
 
 
 class QuestionnaireScreen(BaseScreen):
-    """Pantalla para cuestionarios PHQ-9 y GAD-7"""
+    """
+    Screen for administering PHQ-9 and GAD-7 questionnaires.
+
+    This screen implements the interface for standardized psychological assessment
+    questionnaires. It displays questions one at a time and collects responses
+    using a Likert scale.
+
+    Args:
+        screen (pygame.Surface): The main display surface
+        items (list): List of questionnaire items
+        options (list): Available response options (Likert scale)
+        title (str): Questionnaire title
+        data_manager (DataManager): Instance for data persistence
+        measure_type (str): Type of questionnaire ('PHQ9' or 'GAD7')
+
+    Attributes:
+        items (list): Questionnaire items
+        options (list): Response options
+        title (str): Screen title
+        data_manager (DataManager): Data manager instance
+        measure_type (str): Questionnaire type
+        responses (list): Collected responses
+        current_item (int): Current question index
+        selected_option (int): Currently selected response
+        option_selected_time (int): Timestamp of last selection
+        option_buttons (list): List of response option buttons
+
+    Returns:
+        list: List of numeric responses (0-3) for each item
+    """
     def __init__(self, screen, items, options, title, data_manager, measure_type):
         super().__init__(screen)
         self.items = items
@@ -521,7 +657,40 @@ class QuestionnaireScreen(BaseScreen):
 
 
 class InterviewScreen(BaseScreen):
-    """Pantalla para grabación de respuestas de entrevista"""
+    """
+    Screen for recording interview responses.
+
+    This screen manages the video interview process, including video playback
+    of questions and recording of participant responses. It handles both audio
+    and video recording synchronization and provides visual feedback.
+
+    Args:
+        screen (pygame.Surface): The main display surface
+        question_num (int): Current question number
+        question_text (str): Text of the current question
+        data_manager (DataManager): Instance for data persistence
+        selected_character (str): Name of the selected interviewer character
+
+    Attributes:
+        question_num (int): Question number
+        question_text (str): Question content
+        data_manager (DataManager): Data manager instance
+        selected_character (str): Character name
+        state (str): Current screen state ('countdown', 'preparation', 'recording')
+        audio_file (str): Path for saving audio recording
+        video_file (str): Path for saving video recording
+        countdown (int): Countdown timer value
+        countdown_timer (int): Countdown timestamp
+        recording (bool): Whether currently recording
+        start_time (int): Recording start timestamp
+        duration (float): Current recording duration
+        audio_recorder (AudioRecorder): Audio recording handler
+        video_recorder (VideoRecorder): Video recording handler
+        video_player (VideoPlayer): Video playback handler
+        record_button (Button): Start recording button
+        stop_button (Button): Stop recording button
+        replay_button (Button): Replay question video button
+    """
     def __init__(self, screen, question_num, question_text, data_manager, selected_character):
         super().__init__(screen)
         self.question_num = question_num
