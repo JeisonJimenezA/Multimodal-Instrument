@@ -608,25 +608,6 @@ def add_new_scale_response(self, question_num, item_text, response_raw, response
 
 ---
 
-## Contributing
-
-Contributions are welcome! Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/YourFeature`
-3. Commit changes: `git commit -m 'Add YourFeature'`
-4. Push to branch: `git push origin feature/YourFeature`
-5. Open a Pull Request
-
-### Guidelines
-
-- Follow existing code style
-- Add comments for complex logic
-- Test thoroughly before submitting
-- Update documentation if needed
-
----
-
 ## License
 
 [MIT License](LICENSE)
@@ -635,21 +616,6 @@ Copyright (c) 2025 Universidad Tecnológica de Bolívar
 
 ---
 
-## Citation
-
-If you use this system in your research, please cite:
-
-```bibtex
-@software{emotional_wellbeing_2025,
-  author = {Universidad Tecnológica de Bolívar},
-  title = {Emotional Well-Being Assessment System},
-  year = {2025},
-  publisher = {GitHub},
-  url = {https://github.com/your-repo/multimodal-instrument}
-}
-```
-
----
 
 ## Contact
 
