@@ -142,32 +142,32 @@ class Questionnaires:
         GAD7_ITEMS (list): The 7 items of the Generalized Anxiety Disorder scale (GAD-7)
     """
     INTERVIEW_QUESTIONS = [
-        "¿Cómo te has sentido en general durante las últimas dos semanas?",
-        "¿En qué momentos específicos te has sentido ansioso/a o preocupado/a recientemente?",
-        "Reflexiona sobre cualquier cambio en tus patrones de sueño, apetito o niveles de energía.",
-        "Si hay algo más que quieras compartir sobre tu bienestar emocional o mental, siéntete libre de hacerlo ahora."
+        "\n ¿Cómo te has sentido en general durante las últimas dos semanas?\n ¿Has notado cambios en tu estado de ánimo o en tus emociones?",
+        "\n ¿En qué momentos específicos te has sentido ansioso/a o preocupado/a recientemente? \n ¿Cómo has manejado esas situaciones?",
+        "\n Reflexiona sobre cualquier cambio en tus patrones de sueño, apetito o niveles de energía. ¿Has notado algo diferente?",
+        "\n Si hay algo más que quieras compartir sobre tu bienestar emocional o mental, este es tu espacio. \n Siéntete libre de expresarte con confianza. \n\n Si no deseas agregar nada más, puedes presionar el botón 'OMITIR'"
     ]
     
     PHQ9_ITEMS = [
-        "Poco interés o placer en hacer cosas",
-        "Se ha sentido decaído(a), deprimido(a) o sin esperanzas",
-        "Ha tenido dificultad para quedarse o permanecer dormido(a), o ha dormido demasiado",
-        "Se ha sentido cansado(a) o con poca energía",
-        "Sin apetito o ha comido en exceso",
-        "Se ha sentido mal con usted mismo(a)",
-        "Ha tenido dificultad para concentrarse en ciertas actividades",
-        "Se ha movido o hablado tan lento que otras personas podrían haberlo notado",
-        "Pensamientos de que estaría mejor muerto(a) o de lastimarse de alguna manera"
+        "\n Poco interés o placer en hacer cosas",
+        "\n Se ha sentido decaído(a), deprimido(a) o sin esperanzas",
+        "\n Ha tenido dificultad para quedarse o permanecer dormido(a), o ha dormido demasiado",
+        "\n Se ha sentido cansado(a) o con poca energía",
+        "\n Sin apetito o ha comido en exceso",
+        "\n Se ha sentido mal con usted mismo(a)",
+        "\n Ha tenido dificultad para concentrarse en ciertas actividades",
+        "\n Se ha movido o hablado tan lento que otras personas podrían haberlo notado",
+        "\n Pensamientos de que estaría mejor muerto(a) o de lastimarse de alguna manera"
     ]
     
     GAD7_ITEMS = [
-        "Se ha sentido nervioso(a), ansioso(a) o con los nervios de punta",
-        "No ha sido capaz de parar o controlar su preocupación",
-        "Se ha preocupado demasiado por motivos diferentes",
-        "Ha tenido dificultad para relajarse",
-        "Se ha sentido tan inquieto(a) que no ha podido quedarse quieto(a)",
-        "Se ha molestado o irritado fácilmente",
-        "Ha tenido miedo de que algo terrible fuera a pasar"
+        "\n Se ha sentido nervioso(a), ansioso(a) o con los nervios de punta",
+        "\n No ha sido capaz de parar o controlar su preocupación",
+        "\n Se ha preocupado demasiado por motivos diferentes",
+        "\n Ha tenido dificultad para relajarse",
+        "\n Se ha sentido tan inquieto(a) que no ha podido quedarse quieto(a)",
+        "\n Se ha molestado o irritado fácilmente",
+        "\n Ha tenido miedo de que algo terrible fuera a pasar"
     ]
     
     LIKERT_OPTIONS = [

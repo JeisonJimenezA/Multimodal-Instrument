@@ -76,12 +76,12 @@ def main():
     welcome_text = (f"ID del Participante: {participant_id}\n\n"
                    f"Personaje: {selected_character}\n\n\n"
                    f"En este estudio exploraremos aspectos de tu bienestar emocional "
-                   f"a través de una entrevista y cuestionarios estandarizados.")
+                   f"a través de una entrevista y formularios estandarizados.")
     
     welcome_screen = InfoScreen(
         SCREEN, 
         "Bienvenido al Estudio",
-        "Investigacion sobre Bienestar Emocional",
+        "Investigación sobre Bienestar Emocional",
         welcome_text,
         "COMENZAR",
         selected_character=selected_character
@@ -89,9 +89,9 @@ def main():
     welcome_screen.run()
     
     # FASE 5: PARTE 1 - ENTREVISTA
-    interview_intro_text = (f"En esta seccion responderas {len(Questionnaires.INTERVIEW_QUESTIONS)} "
-                           f"preguntas sobre tu bienestar emocional. {selected_character} te "
-                           f"acompanara durante las respuestas con videos pregrabados.")
+    interview_intro_text = (f"En esta sección responderas {len(Questionnaires.INTERVIEW_QUESTIONS)} "
+                           f"preguntas sobre tu bienestar emocional.\n {selected_character} te "
+                           f"acompañara durante el desarrollo de la entrevista.")
     
     interview_intro = InfoScreen(
         SCREEN,
@@ -120,9 +120,9 @@ def main():
     # FASE 6: PARTE 2 - CUESTIONARIOS
     questionnaire_intro = InfoScreen(
         SCREEN,
-        "Parte 2: Cuestionarios",
-        "Escalas de evaluación",
-        "Ahora completaras dos cuestionarios estandarizados para evaluar tu estado emocional.",
+        "Parte 2: Formularios",
+        "PHQ-9 y GAD-7",
+        "\n A continuación, completarás dos formularios estandarizados que nos ayudarán a comprender mejor como te has sentido durante las últimas dos semanas.",
         "COMENZAR",
         selected_character=selected_character
     )
@@ -132,8 +132,8 @@ def main():
     phq9_intro = InfoScreen(
         SCREEN,
         "PHQ-9",
-        "Cuestionario de evaluación",
-        "Durante las ultimas 2 semanas, que tan seguido ha tenido molestias debido a los siguientes problemas?",
+        "",
+        "\n Durante las ultimas 2 semanas, que tan seguido ha tenido molestias debido a los siguientes problemas?",
         "COMENZAR",
         selected_character=selected_character
     )
@@ -153,8 +153,8 @@ def main():
     # Transicion entre cuestionarios
     transition = InfoScreen(
         SCREEN,
-        "Primer cuestionario completado",
-        "Continuando con la evaluación",
+        "Primer formulario completado",
+        "Continuando con la sesión",
         "Perfecto! Has completado el PHQ-9. Ahora continuaremos con el GAD-7.",
         "CONTINUAR",
         selected_character=selected_character
@@ -165,8 +165,8 @@ def main():
     gad7_intro = InfoScreen(
         SCREEN,
         "GAD-7",
-        "Cuestionario de evaluación",
-        "Durante las ultimas 2 semanas, que tan seguido ha tenido molestias debido a los siguientes problemas?",
+        "",
+        "\n Durante las ultimas 2 semanas, que tan seguido ha tenido molestias debido a los siguientes problemas?",
         "COMENZAR",
         selected_character=selected_character
     )
@@ -188,10 +188,7 @@ def main():
     save_success = data_manager.save_to_excel()
     
     final_message = (f"{'Datos guardados exitosamente' if save_success else 'Error al guardar datos'}\n\n"
-                    f"ID: {participant_id}\n"
-                    f"Personaje: {selected_character}\n"
-                    f"PHQ-9 Total: {phq9_score}\n"
-                    f"GAD-7 Total: {gad7_score}\n\n"
+                    f"ID: {participant_id}\n\n"
                     f"Gracias por tu participación en este estudio.")
     
     completion_screen = InfoScreen(

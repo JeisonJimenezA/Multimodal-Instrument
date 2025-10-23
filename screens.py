@@ -565,7 +565,7 @@ class QuestionnaireScreen(BaseScreen):
         self.option_buttons = []
         for i, option in enumerate(self.options):
             x_pos = start_x + i * (button_width + spacing)
-            btn = Button(x_pos, int(SCREEN_HEIGHT * 0.6), button_width, button_height, 
+            btn = Button(x_pos, int(SCREEN_HEIGHT * 0.68), button_width, button_height, 
                         option, Typography.BODY_SMALL, is_option=True)
             self.option_buttons.append(btn)
     
@@ -631,24 +631,30 @@ class QuestionnaireScreen(BaseScreen):
     def draw(self):
         self.screen.fill(Colors.BACKGROUND)
         
-        # Card de pregunta
+        # Card de pregunta (más alto para incluir la leyenda)
         card_w = int(SCREEN_WIDTH * 0.7)
-        card_h = int(SCREEN_HEIGHT * 0.4)
-        card_rect = draw_card(self.screen, (SCREEN_WIDTH - card_w)//2, int(SCREEN_HEIGHT * 0.15), card_w, card_h)
+        card_h = int(SCREEN_HEIGHT * 0.5)
+        card_rect = draw_card(self.screen, (SCREEN_WIDTH - card_w)//2, int(SCREEN_HEIGHT * 0.1), card_w, card_h)
         
         # Número de pregunta
         draw_text(self.screen, f"Pregunta {self.current_item + 1} de {len(self.items)}", 
                  (SCREEN_WIDTH//2, card_rect.y + 30), 
                  Typography.BODY_MEDIUM, Colors.PRIMARY, True, True)
         
+        # Leyenda contextual
+        context_text = "\n Durante las últimas 2 semanas, qué tan seguido ha tenido molestias debido a:"
+        draw_multiline_text(self.screen, context_text, 
+                          (SCREEN_WIDTH//2, card_rect.y + 70), 
+                          Typography.BODY_SMALL, card_w - 100, Colors.TEXT_LIGHT, True, True)
+        
         # Texto de la pregunta
         draw_multiline_text(self.screen, self.items[self.current_item], 
-                          (SCREEN_WIDTH//2, card_rect.y + 80), 
+                          (SCREEN_WIDTH//2, card_rect.y + 130), 
                           Typography.BODY_MEDIUM, card_w - 100, Colors.TEXT_DARK, True, True)
         
         # Instrucción
         draw_text(self.screen, "Selecciona una opción:", 
-                 (SCREEN_WIDTH//2, int(SCREEN_HEIGHT * 0.45)), 
+                 (SCREEN_WIDTH//2, int(SCREEN_HEIGHT * 0.53)), 
                  Typography.BODY_MEDIUM, Colors.TEXT_DARK, True, True)
         
         # Botones de opciones
@@ -721,8 +727,47 @@ class InterviewScreen(BaseScreen):
         
         # Botones
         # El botón de grabación se centra con respecto a la tarjeta de la pregunta
-        self.record_button = Button(int(SCREEN_WIDTH * 0.725) - 125, int(SCREEN_HEIGHT * 0.75), 
-                                    250, 70, "INICIAR GRABACIÓN", Typography.BODY_MEDIUM)
+        button_y = int(SCREEN_HEIGHT * 0.75)
+        
+        # Para pregunta 4: dos botones lado a lado centrados
+        if self.question_num == 4:
+            button_width = 250
+            button_height = 70
+            spacing = 30
+            center_x = int(SCREEN_WIDTH * 0.725)
+            
+            # Calcular posición para centrar ambos botones
+            total_width = (button_width * 2) + spacing
+            start_x = center_x - (total_width // 2)
+            
+            # Botón INICIAR GRABACIÓN a la izquierda
+            self.record_button = Button(
+                start_x,
+                button_y,
+                button_width, button_height,
+                "INICIAR GRABACIÓN",
+                Typography.BODY_MEDIUM
+            )
+            
+            # Botón OMITIR a la derecha
+            self.skip_button = Button(
+                start_x + button_width + spacing,
+                button_y,
+                button_width, button_height,
+                "OMITIR",
+                Typography.BODY_MEDIUM
+            )
+        else:
+            # Para otras preguntas: solo botón de grabación
+            self.record_button = Button(
+                int(SCREEN_WIDTH * 0.725) - 125,
+                button_y,
+                250, 70,
+                "INICIAR GRABACIÓN",
+                Typography.BODY_MEDIUM
+            )
+            self.skip_button = None
+        
         self.stop_button = Button(SCREEN_WIDTH//2 - 100, int(SCREEN_HEIGHT * 0.75), 
                                   200, 70, "TERMINAR", Typography.BODY_MEDIUM)
         
@@ -769,6 +814,10 @@ class InterviewScreen(BaseScreen):
                 if self.state == 'preparation' and self.record_button.check_click(event.pos):
                     self.start_recording()
                 
+                # Manejo del botón Omitir (solo pregunta 4)
+                if self.state == 'preparation' and self.skip_button and self.skip_button.check_click(event.pos):
+                    self.skip_question()
+                
                 elif self.state == 'recording' and self.stop_button.check_click(event.pos):
                     self.stop_recording()
     
@@ -798,6 +847,22 @@ class InterviewScreen(BaseScreen):
         self.state = 'completed'
         self.show_completion_message()
     
+    def skip_question(self):
+        """Omite la pregunta 4 (opcional)"""
+        if self.video_player:
+            self.video_player.stop()
+        
+        # Guardar información indicando que fue omitida
+        self.data_manager.add_interview_response(
+            self.question_num, self.question_text, 0,
+            "OMITIDA",
+            "OMITIDA"
+        )
+        
+        self.state = 'completed'
+        # Finalizar sin mostrar mensaje de confirmación
+        self.running = False
+    
     def show_completion_message(self):
         """Muestra mensaje de confirmación"""
         progress = self.question_num / len(Questionnaires.INTERVIEW_QUESTIONS)
@@ -825,7 +890,9 @@ class InterviewScreen(BaseScreen):
             if self.video_player:
                 self.video_player.update()
             self.record_button.check_hover(pygame.mouse.get_pos())
-            self.replay_button.check_hover(pygame.mouse.get_pos())  
+            self.replay_button.check_hover(pygame.mouse.get_pos())
+            if self.skip_button:
+                self.skip_button.check_hover(pygame.mouse.get_pos())  
         
         # Estado de grabación
         elif self.state == 'recording':
@@ -879,6 +946,10 @@ class InterviewScreen(BaseScreen):
                           Typography.BODY_MEDIUM, card_w - 60, Colors.TEXT_DARK, False, True)
         
         self.record_button.draw(self.screen)
+        
+        # Dibujar botón Omitir solo para la pregunta 4
+        if self.skip_button:
+            self.skip_button.draw(self.screen)
     
     def draw_recording(self):
         """Dibuja pantalla durante grabación"""
