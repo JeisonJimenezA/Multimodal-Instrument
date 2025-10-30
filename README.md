@@ -1,162 +1,317 @@
 # Emotional Well-Being Assessment System
 
-A multimodal psychological assessment application built with Python and Pygame for collecting emotional well-being data through video-based interviews and standardized questionnaires (PHQ-9, GAD-7).
+A multimodal psychological assessment tool combining video-based interviews with standardized questionnaires (PHQ-9, GAD-7) and automated feature extraction for machine learning analysis.
 
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Pygame](https://img.shields.io/badge/pygame-2.5+-orange.svg)](https://www.pygame.org/)
-
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Features](#features)
-- [Quick Start](#quick-start)
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Project Structure](#project-structure)
-- [System Architecture](#system-architecture)
-- [Setup](#setup)
-- [Usage](#usage)
-- [Data Output](#data-output)
-- [Configuration](#configuration)
-- [Development](#development)
-- [Troubleshooting](#troubleshooting)
-- [Privacy & Ethics](#privacy--ethics)
-- [Contributing](#contributing)
-- [License](#license)
-- [Citation](#citation)
-- [Contact](#contact)
 
 ---
 
 ## Overview
 
-This system combines qualitative and quantitative data collection methods, featuring virtual interviewers to standardize the assessment process and reduce interviewer bias in psychological research.
+System for collecting and analyzing emotional well-being data through virtual interviews, validated questionnaires, and multimodal feature extraction.
 
-**Developed for:** Universidad Tecnológica de Bolívar (UTB)  
-**Target Population:** University students (18-30 years)  
-**Assessment Duration:** 20-30 minutes
+**Key Components:**
+- Virtual interviewers (Ana & David) for standardized assessment
+- PHQ-9 (depression) and GAD-7 (anxiety) questionnaires
+- Audio/video recording of interview responses
+- Automated feature extraction (facial, acoustic, text)
+- Excel export with organized data
 
-### Key Components
+**Target:** University students (18-30 years) | **Duration:** 20-30 minutes
 
-- **Qualitative Data**: 4 open-ended interview questions with audio/video recording
-- **Quantitative Data**: PHQ-9 (depression) and GAD-7 (anxiety) questionnaires
-- **Virtual Characters**: Ana and David as standardized interviewers
-- **Automated Export**: Multi-sheet Excel file with all assessment data
+---
+
+## System Pipeline
+
+### Complete Processing Pipeline
+
+```mermaid
+flowchart TB
+    Start([System Start]) --> Demo[Demographic Screen]
+    Demo --> CharSelect[Character Selection]
+    CharSelect --> Intro[Introduction Video]
+    Intro --> Interview[Interview Recording<br/>4 Questions]
+    Interview --> RecAV[Simultaneous A/V Recording]
+    RecAV --> PHQ9[PHQ-9 Questionnaire<br/>9 items]
+    PHQ9 --> GAD7[GAD-7 Questionnaire<br/>7 items]
+    GAD7 --> SaveExcel[Generate Excel Report]
+    SaveExcel --> ParticipantFolder[(Participant Folder<br/>UTB_XXX_TIMESTAMP)]
+    
+    ParticipantFolder --> AudioFiles[audio/<br/>4 WAV files]
+    ParticipantFolder --> VideoFiles[video/<br/>4 AVI files]
+    ParticipantFolder --> ExcelFile[Excel Report<br/>5 sheets]
+    
+    AudioFiles --> ExtractPipeline{Feature Extraction<br/>Pipeline}
+    VideoFiles --> ExtractPipeline
+    
+    ExtractPipeline --> |Required| VideoProc[Video Processing]
+    ExtractPipeline --> |Required| AudioProc[Audio Processing]
+    ExtractPipeline --> |Optional| DeepProc[Deep Learning]
+    ExtractPipeline --> |Optional| TransProc[Transcription]
+    ExtractPipeline --> |Optional| VisProc[Visualization]
+    
+    VideoProc --> OpenFace[OpenFace Extractor<br/>Parallel Processing]
+    OpenFace --> Subsample[Video Subsampling<br/>Original → 10 FPS]
+    Subsample --> |ProcessPoolExecutor| FaceFeatures[Facial Features CSV<br/>35 AUs + Head Pose + Gaze]
+    
+    AudioProc --> OpenSmile[OpenSmile Extractor<br/>eGeMAPSv02]
+    OpenSmile --> AcousticFeatures[Acoustic Features CSV<br/>88 LLDs + Functionals]
+    
+    DeepProc --> Wav2Vec[Wav2Vec2 Extractor<br/>XLSR-53 Model]
+    Wav2Vec --> EmbeddingsFrames[Frame Embeddings NPY<br/>T × 1024 dimensions]
+    Wav2Vec --> EmbeddingsAgg[Aggregated Embeddings NPY<br/>6144 dimensions]
+    
+    TransProc --> Whisper[Whisper Extractor<br/>Spanish Language]
+    Whisper --> TranscriptTXT[Transcription TXT<br/>Plain text]
+    Whisper --> TranscriptJSON[Transcription JSON<br/>With timestamps]
+    
+    VisProc --> MelSpec[Mel Spectrogram Extractor<br/>128 Mel bands]
+    MelSpec --> SpectrogramPNG[Spectrogram PNG<br/>80-8000 Hz]
+    
+    FaceFeatures --> FeaturesFolder[(features/<br/>Extracted Features)]
+    AcousticFeatures --> FeaturesFolder
+    EmbeddingsFrames --> FeaturesFolder
+    EmbeddingsAgg --> FeaturesFolder
+    TranscriptTXT --> FeaturesFolder
+    TranscriptJSON --> FeaturesFolder
+    SpectrogramPNG --> FeaturesFolder
+    
+    FeaturesFolder --> Analysis[Machine Learning<br/>Analysis]
+    ExcelFile --> Analysis
+    
+    Analysis --> Results([Research Results<br/>Publications])
+    
+    style Start fill:#2ecc71,stroke:#27ae60,stroke-width:3px,color:#fff
+    style Demo fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
+    style CharSelect fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
+    style Intro fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
+    style Interview fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
+    style RecAV fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
+    style PHQ9 fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
+    style GAD7 fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
+    style SaveExcel fill:#9b59b6,stroke:#8e44ad,stroke-width:2px,color:#fff
+    style ParticipantFolder fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
+    style ExtractPipeline fill:#e74c3c,stroke:#c0392b,stroke-width:3px,color:#fff
+    style VideoProc fill:#f39c12,stroke:#d68910,stroke-width:2px,color:#fff
+    style AudioProc fill:#f39c12,stroke:#d68910,stroke-width:2px,color:#fff
+    style DeepProc fill:#16a085,stroke:#138f77,stroke-width:2px,color:#fff
+    style TransProc fill:#16a085,stroke:#138f77,stroke-width:2px,color:#fff
+    style VisProc fill:#16a085,stroke:#138f77,stroke-width:2px,color:#fff
+    style OpenFace fill:#27ae60,stroke:#229954,stroke-width:2px,color:#fff
+    style OpenSmile fill:#27ae60,stroke:#229954,stroke-width:2px,color:#fff
+    style Wav2Vec fill:#8e44ad,stroke:#7d3c98,stroke-width:2px,color:#fff
+    style Whisper fill:#8e44ad,stroke:#7d3c98,stroke-width:2px,color:#fff
+    style MelSpec fill:#8e44ad,stroke:#7d3c98,stroke-width:2px,color:#fff
+    style FeaturesFolder fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
+    style Analysis fill:#e67e22,stroke:#d35400,stroke-width:2px,color:#fff
+    style Results fill:#2ecc71,stroke:#27ae60,stroke-width:3px,color:#fff
+```
+
+### Module Architecture
+
+```mermaid
+graph TB
+    subgraph Phase1[PHASE 1: Data Collection]
+        Main[main.py<br/>Application Controller<br/>Orchestrates workflow]
+        Screens[screens.py<br/>6 Screen Classes<br/>UI Management]
+        Components[components.py<br/>UI Components<br/>Buttons, Progress, Video]
+        Config[config.py<br/>Configuration<br/>Colors, Paths, Questions]
+        DataMgr[data_manager.py<br/>Data Management<br/>Storage & Export]
+        Recorders[recorders.py<br/>A/V Recording<br/>Threaded Capture]
+    end
+    
+    subgraph Phase2[PHASE 2: Feature Extraction]
+        Extract[extract_features.py<br/>Pipeline Coordinator<br/>Batch Processing]
+        OF[openface_parallel.py<br/>Video Features<br/>ProcessPoolExecutor]
+        OS[opensmile_extractor.py<br/>Audio Features<br/>eGeMAPSv02]
+        W2V[Wav2Vec2<br/>Deep Learning<br/>Optional]
+        WSP[whisper_extractor.py<br/>Transcription<br/>Optional]
+        MEL[mel_spectrogram.py<br/>Visualization<br/>Optional]
+    end
+    
+    subgraph Storage[Data Storage Layer]
+        Raw[Raw Recordings<br/>audio/ + video/<br/>WAV + AVI]
+        Feat[Extracted Features<br/>features/<br/>CSV + NPY + PNG]
+        Excel[Excel Reports<br/>5 Sheets<br/>Demographics + Responses]
+    end
+    
+    Main --> Screens
+    Screens --> Components
+    Screens --> Config
+    Screens --> Recorders
+    Main --> DataMgr
+    DataMgr --> Excel
+    DataMgr --> Raw
+    Recorders --> Raw
+    
+    Raw --> Extract
+    Extract --> OF
+    Extract --> OS
+    Extract --> W2V
+    Extract --> WSP
+    Extract --> MEL
+    
+    OF --> Feat
+    OS --> Feat
+    W2V --> Feat
+    WSP --> Feat
+    MEL --> Feat
+    
+    style Phase1 fill:#e8f4f8,stroke:#3498db,stroke-width:2px
+    style Phase2 fill:#fef5e7,stroke:#f39c12,stroke-width:2px
+    style Storage fill:#f4ecf7,stroke:#8e44ad,stroke-width:2px
+    style Main fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
+    style Extract fill:#e74c3c,stroke:#c0392b,stroke-width:2px,color:#fff
+    style OF fill:#27ae60,stroke:#229954,stroke-width:2px,color:#fff
+    style OS fill:#27ae60,stroke:#229954,stroke-width:2px,color:#fff
+```
+
+### Design Principles
+
+1. **Separation of Concerns**: Data collection and feature extraction are independent
+2. **Parallel Processing**: Multi-core video processing for efficiency
+3. **Modular Extractors**: Each feature type has its own extractor
+4. **Optional Components**: Enable/disable extractors based on needs
+5. **Flexible Configuration**: Command-line arguments and config files
+6. **Resumable Processing**: Automatically detects and skips completed participants
 
 ---
 
 ## Features
 
-- ✅ **Demographic Collection**: Age, gender, program, semester
-- ✅ **Virtual Interviewer**: Choose between two characters
-- ✅ **Video-Based Interview**: 4 questions with synchronized video/audio
-- ✅ **Response Recording**: Simultaneous audio and video capture
-- ✅ **PHQ-9 Assessment**: 9-item depression screening (0-27 scale)
-- ✅ **GAD-7 Assessment**: 7-item anxiety screening (0-21 scale)
-- ✅ **Progress Tracking**: Visual indicators throughout
-- ✅ **Data Export**: Automated Excel generation with 5 sheets
+**Data Collection:**
+- Virtual interviewer-guided assessment
+- 4 open-ended interview questions (recorded)
+- PHQ-9 (9 items, 0-27 scale) and GAD-7 (7 items, 0-21 scale)
+- Automated participant ID generation (UTB_XXX format)
+- Multi-sheet Excel export with all data
+
+**Feature Extraction:**
+- **Facial**: 35 Action Units, head pose, gaze direction (OpenFace)
+- **Acoustic**: 88 low-level descriptors + functionals (OpenSmile eGeMAPSv02)
+- **Deep Learning**: Wav2Vec2 embeddings (6,144 dimensions) - Optional
+- **Transcription**: Whisper-based Spanish transcription - Optional
+- **Visualization**: Mel spectrogram generation - Optional
+- **Processing**: Parallel video processing with ProcessPoolExecutor
+- **Batch Support**: Process multiple participants automatically
 
 ---
 
 ## Quick Start
 
 ```bash
-# Clone repository
+# Clone and setup
 git clone https://github.com/your-repo/multimodal-instrument.git
 cd multimodal-instrument
-
-# Create and activate virtual environment
 python -m venv env
-source env/bin/activate  # On Windows: env\Scripts\activate
-
-# Install dependencies
+source env/bin/activate  # Windows: env\Scripts\activate
 pip install -r requirements.txt
 
 # Configure assets path in config.py
 # BASE_DIR = r'C:\path\to\your\assets'
 
-# Run application
+# Run data collection
 python main.py
+
+# Extract features (after data collection)
+python extract_features.py --openface "path/to/OpenFace/FeatureExtraction.exe"
 ```
 
 ---
 
 ## Requirements
 
-### System Requirements
-
-- Python 3.8 or higher
-- Webcam (for participant video recording)
-- Microphone (for participant audio recording)
+**Core System:**
+- Python 3.8+
+- Webcam and microphone
+- [OpenFace 2.2.0](https://github.com/TadasBaltrusaitis/OpenFace/releases) (for feature extraction)
 - Operating System: Windows, Linux, or macOS
 
-### Python Dependencies
-
-```txt
+**Python Packages:**
+```bash
+# Core dependencies
 pygame>=2.5.0
 opencv-python>=4.8.0
 pyaudio>=0.2.13
 pandas>=2.0.0
-openpyxl>=3.1.0
 numpy>=1.24.0
+openpyxl>=3.1.0
+
+# Feature extraction
+opensmile>=2.5.0
+librosa>=0.10.0
+matplotlib>=3.7.0
+torch>=2.0.0
+transformers>=4.30.0
+whisper>=1.0.0  # optional
 ```
+
+**Optional:**
+- GPU for Wav2Vec2 embeddings
+- Multi-core CPU for parallel processing
+
+See `requirements.txt` for specific versions.
 
 ---
 
 ## Installation
 
-### Step 1: Clone Repository
+### Basic Setup
 
 ```bash
+# 1. Clone repository
 git clone https://github.com/your-repo/multimodal-instrument.git
 cd multimodal-instrument
-```
 
-### Step 2: Create Virtual Environment
-
-```bash
-# Windows
+# 2. Create virtual environment
 python -m venv env
-env\Scripts\activate
+source env/bin/activate  # Windows: env\Scripts\activate
 
-# Linux/macOS
-python3 -m venv env
-source env/bin/activate
-```
-
-### Step 3: Install Dependencies
-
-```bash
+# 3. Install dependencies
 pip install -r requirements.txt
 ```
 
-### PyAudio Installation (Platform-Specific)
+### Platform-Specific: PyAudio
 
-<details>
-<summary><b>Click to expand installation instructions by platform</b></summary>
-
-#### Windows
-Download the appropriate wheel file from [here](https://www.lfd.uci.edu/~gohlke/pythonlibs/#pyaudio), then:
+**Windows:**
 ```bash
+# Download wheel from: https://www.lfd.uci.edu/~gohlke/pythonlibs/#pyaudio
 pip install PyAudio-0.2.13-cp310-cp310-win_amd64.whl
 ```
 
-#### Linux
+**Linux:**
 ```bash
 sudo apt-get install portaudio19-dev python3-pyaudio
 pip install pyaudio
 ```
 
-#### macOS
+**macOS:**
 ```bash
 brew install portaudio
 pip install pyaudio
 ```
 
-</details>
+### OpenFace Installation
+
+**Windows:**
+1. Download [OpenFace 2.2.0](https://github.com/TadasBaltrusaitis/OpenFace/releases)
+2. Extract to directory (e.g., `C:\IA\OpenFace\`)
+3. Note path to `FeatureExtraction.exe`
+
+**Linux:**
+```bash
+# Install dependencies
+sudo apt-get install build-essential cmake libopenblas-dev libboost-all-dev
+
+# Clone and build
+git clone https://github.com/TadasBaltrusaitis/OpenFace.git
+cd OpenFace
+./download_models.sh
+mkdir build && cd build
+cmake -D CMAKE_BUILD_TYPE=RELEASE ..
+make
+```
 
 ---
 
@@ -164,16 +319,21 @@ pip install pyaudio
 
 ```
 multimodal_instrument/
-├── main.py                 # Application entry point
-├── config.py              # Configuration and constants
-├── screens.py             # All screen classes (6 screens)
-├── components.py          # Reusable UI widgets
-├── data_manager.py        # Data handling and Excel export
-├── recorders.py           # Audio/video recording with threading
-├── requirements.txt       # Python dependencies
-├── README.md             # This file
+├── main.py                       # Data collection entry point
+├── config.py                     # Configuration and constants
+├── screens.py                    # All screen classes (6 screens)
+├── components.py                 # Reusable UI widgets
+├── data_manager.py               # Data handling and Excel export
+├── recorders.py                  # Audio/video recording with threading
+├── requirements.txt              # Python dependencies
 │
-├── assets/               # Multimedia resources (user-provided)
+├── extract_features.py           # Feature extraction pipeline (PARALLEL)
+├── openface_parallel.py          # OpenFace parallel wrapper
+├── opensmile_extractor.py        # OpenSmile feature extractor
+├── whisper_extractor.py          # Whisper transcription extractor
+├── mel_spectrogram.py            # Mel spectrogram visualizer
+│
+├── assets/                       # Multimedia resources (user-provided)
 │   ├── Ana/
 │   │   ├── Ana.jpg
 │   │   ├── intro.mp4
@@ -183,428 +343,312 @@ multimodal_instrument/
 │   └── David/
 │       └── (same structure as Ana)
 │
-└── data/                 # Generated output (auto-created)
+└── data/                         # Generated output (auto-created)
     └── UTB_XXX_TIMESTAMP/
         ├── audio/
         │   └── audio_Q01.wav - audio_Q04.wav
         ├── video/
         │   └── video_Q01.avi - video_Q04.avi
-        └── datos_experimento_UTB_XXX_TIMESTAMP.xlsx
-```
-
----
-
-## System Architecture
-
-### Architecture Overview
-
-The system follows a **modular MVC-inspired architecture** adapted for Pygame applications:
-
-```mermaid
-graph TB
-    subgraph Controller
-        Main[main.py<br/>Application Controller<br/>- Orchestrates flow<br/>- Screen transitions<br/>- Data persistence]
-    end
-    
-    subgraph Views
-        Screens[screens.py<br/>View Classes<br/>- Demographic<br/>- Character<br/>- Info<br/>- Questionnaire<br/>- Interview]
-    end
-    
-    subgraph UIComponents
-        Components[components.py<br/>UI Widgets<br/>- Button<br/>- ProgressBar<br/>- VideoPlayer<br/>- Text Helpers]
-    end
-    
-    subgraph Configuration
-        Config[config.py<br/>Settings<br/>- Colors<br/>- Typography<br/>- Asset Paths<br/>- Questionnaires]
-    end
-    
-    subgraph DataLayer
-        DataManager[data_manager.py<br/>Data Model<br/>- Save responses<br/>- Export Excel<br/>- Manage files]
-    end
-    
-    subgraph Recording
-        Recorders[recorders.py<br/>Media Capture<br/>- AudioRecorder<br/>- VideoRecorder<br/>- Threading]
-    end
-    
-    subgraph Resources
-        Assets[assets/<br/>Multimedia<br/>- Videos<br/>- Audio files<br/>- Images]
-    end
-    
-    subgraph Output
-        Data[data/<br/>Generated Output<br/>- Participant folders<br/>- Audio/Video<br/>- Excel reports]
-    end
-    
-    Main --> Screens
-    Main --> DataManager
-    Screens --> Components
-    Screens --> Config
-    Screens --> Assets
-    Screens --> Recorders
-    DataManager --> Data
-    Recorders --> Data
-    
-    style Main fill:#1a73bf,stroke:#333,stroke-width:2px,color:#fff
-    style Screens fill:#26a65b,stroke:#333,stroke-width:2px,color:#fff
-    style Components fill:#f39c12,stroke:#333,stroke-width:2px,color:#fff
-    style Config fill:#9b59b6,stroke:#333,stroke-width:2px,color:#fff
-    style DataManager fill:#e74c3c,stroke:#333,stroke-width:2px,color:#fff
-    style Recorders fill:#3498db,stroke:#333,stroke-width:2px,color:#fff
-    style Assets fill:#95a5a6,stroke:#333,stroke-width:2px,color:#fff
-    style Data fill:#34495e,stroke:#333,stroke-width:2px,color:#fff
-```
-
-### Design Principles
-
-1. **Separation of Concerns**: Each module has a single, well-defined responsibility
-2. **Screen-Based Flow**: Independent screen classes with their own lifecycle
-3. **Centralized Configuration**: All settings, paths, and constants in `config.py`
-4. **Reusable Components**: UI widgets shared across multiple screens
-5. **Data Integrity**: Automatic participant ID generation and validation
-
-### Module Descriptions
-
-| Module | Responsibility | Key Classes/Functions |
-|--------|---------------|----------------------|
-| `main.py` | Application controller, orchestrates flow | `main()` |
-| `config.py` | Configuration and constants | `Colors`, `Typography`, `Assets`, `Questionnaires` |
-| `screens.py` | All UI screens | `BaseScreen`, `DemographicScreen`, `CharacterScreen`, `InfoScreen`, `QuestionnaireScreen`, `InterviewScreen` |
-| `components.py` | Reusable UI widgets | `Button`, `ProgressBar`, `VideoPlayer`, `draw_text()`, `draw_card()` |
-| `data_manager.py` | Data persistence and export | `DataManager`, `get_next_participant_id()` |
-| `recorders.py` | Audio/video recording | `AudioRecorder`, `VideoRecorder` |
-
----
-
-## Setup
-
-### 1. Prepare Assets
-
-Create the following folder structure with your multimedia files:
-
-```
-assets/
-├── Ana/
-│   ├── Ana.jpg              # Character portrait
-│   ├── intro.mp4            # Introduction video
-│   ├── intro_audio.wav      # Introduction audio
-│   ├── q1.mp4               # Question 1 video
-│   ├── q1_audio.wav         # Question 1 audio
-│   ├── q2.mp4, q3.mp4, q4.mp4
-│   └── q2_audio.wav, q3_audio.wav, q4_audio.wav
-└── David/
-    └── (same structure)
-```
-
-**Asset Requirements:**
-- **Videos**: MP4 format (H.264 codec), any resolution
-- **Audio**: WAV format (44.1kHz recommended)
-- **Images**: JPG or PNG (9:16 aspect ratio recommended)
-
-### 2. Configure Paths
-
-Edit `config.py` and update the base directory:
-
-```python
-# Line ~30 in config.py
-BASE_DIR = r'C:\path\to\your\assets'
-```
-
-### 3. Test Setup
-
-Run the application to verify everything is configured:
-
-```bash
-python main.py
+        ├── features/             # Created by extract_features.py
+        │   ├── openface/         # Facial AUs, pose, gaze
+        │   ├── opensmile/        # Acoustic features
+        │   ├── wav2vec/          # Deep learning (optional)
+        │   ├── whisper/          # Transcriptions (optional)
+        │   └── mel_spectrogram/  # Visualizations (optional)
+        └── datos_experimento_*.xlsx
 ```
 
 ---
 
 ## Usage
 
-### Application Workflow
+### 1. Data Collection
 
-1. **Demographics** → Enter age, gender, program, semester
-2. **Character Selection** → Choose Ana or David
-3. **Introduction** → Watch character introduction video
-4. **Interview** → Answer 4 open-ended questions (recorded)
-5. **PHQ-9** → Complete 9-item depression questionnaire
-6. **GAD-7** → Complete 7-item anxiety questionnaire
-7. **Completion** → Review summary and export data
+Run the main application to collect participant data:
 
-### Running the Application
-
-**Fullscreen Mode (Default):**
 ```bash
 python main.py
 ```
 
-**Windowed Mode (For Testing):**
+**Workflow:**
+1. Enter demographics (age, gender, program, semester)
+2. Select virtual character (Ana or David)
+3. Watch introduction video
+4. Answer 4 interview questions (audio/video recorded)
+5. Complete PHQ-9 questionnaire (9 items)
+6. Complete GAD-7 questionnaire (7 items)
+7. Review and export data
 
-Edit `config.py`:
-```python
-# Change this line:
-SCREEN = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+**Output:** `data/UTB_XXX_TIMESTAMP/` with audio, video, and Excel report
 
-# To this:
-SCREEN = pygame.display.set_mode((1920, 1080))
+### 2. Feature Extraction
+
+```bash
+# Basic - process all pending participants
+python extract_features.py
+
+# Specify OpenFace path
+python extract_features.py --openface "C:\path\to\FeatureExtraction.exe"
+
+# Single participant
+python extract_features.py --participant UTB_001_20250101_120000
+
+# With optional extractors
+python extract_features.py --use-wav2vec --use-whisper --use-mel-spectrogram
+
+# Parallel processing (4 workers)
+python extract_features.py --max-workers 4
 ```
+
+**Common Options:**
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--openface` | Path to OpenFace executable | See script |
+| `--participant` | Process single participant | All pending |
+| `--max-workers` | Parallel workers | Auto (CPU-1) |
+| `--use-wav2vec` | Enable deep learning embeddings | False |
+| `--use-whisper` | Enable transcription | False |
+| `--whisper-model` | Model size (tiny/small/medium/large) | small |
+| `--use-mel-spectrogram` | Enable visualizations | False |
 
 ---
 
 ## Data Output
 
-### Output Structure
-
-All participant data is saved to:
+### Folder Structure
 
 ```
-data/UTB_XXX_TIMESTAMP/
-├── audio/
-│   ├── audio_Q01.wav
-│   ├── audio_Q02.wav
-│   ├── audio_Q03.wav
-│   └── audio_Q04.wav
+data/UTB_001_20250101_120000/
+├── audio/                     # Raw recordings
+│   └── audio_Q01-Q04.wav
 ├── video/
-│   ├── video_Q01.avi
-│   ├── video_Q02.avi
-│   ├── video_Q03.avi
-│   └── video_Q04.avi
-└── datos_experimento_UTB_XXX_TIMESTAMP.xlsx
+│   └── video_Q01-Q04.avi
+├── features/                  # Extracted features
+│   ├── openface/              # Facial features (35 AUs, pose, gaze)
+│   ├── opensmile/             # Acoustic features (~2000 features)
+│   ├── wav2vec/               # Deep learning (optional)
+│   ├── whisper/               # Transcriptions (optional)
+│   └── mel_spectrogram/       # Visualizations (optional)
+└── datos_experimento_*.xlsx   # 5-sheet Excel report
 ```
 
-### Participant ID Format
+### Excel File (5 Sheets)
 
-- **Pattern**: `UTB_XXX` (e.g., UTB_001, UTB_002)
-- **Auto-generated**: System finds next available number
-- **Timestamp**: `YYYYMMDD_HHMMSS` (e.g., 20250110_143025)
+1. **Datos_Demograficos** - Participant info (ID, age, gender, program, etc.)
+2. **PHQ9_Respuestas** - Depression items (9 questions, 0-3 scale each)
+3. **GAD7_Respuestas** - Anxiety items (7 questions, 0-3 scale each)
+4. **Entrevista** - Interview metadata (duration, file paths)
+5. **Puntajes_Totales** - Total scores:
+   - PHQ-9: 0-27 (0-4 minimal, 5-9 mild, 10-14 moderate, 15-19 moderately severe, 20-27 severe)
+   - GAD-7: 0-21 (0-4 minimal, 5-9 mild, 10-14 moderate, 15-21 severe)
 
-### Excel File Structure
+### Feature Files
 
-The Excel file contains **5 sheets**:
+| Extractor | Output | Description |
+|-----------|--------|-------------|
+| **OpenFace** | CSV | 35 facial AUs, head pose, gaze (~700 features/frame) |
+| **OpenSmile** | CSV | 88 acoustic features + functionals (~2000 total) |
+| **Wav2Vec2** | NPY | Frame-level (T, 1024) + aggregated (6144) embeddings |
+| **Whisper** | TXT/JSON | Spanish transcription with optional timestamps |
+| **Mel Spectrogram** | PNG | Audio visualization (128 mel bands, 80-8000 Hz) |
 
-<details>
-<summary><b>1. Datos_Demograficos</b> (Click to expand)</summary>
+---
 
-| Column | Description |
-|--------|-------------|
-| ID_Participante | Unique participant ID |
-| Timestamp | Assessment timestamp |
-| Edad | Age |
-| Sexo | Gender |
-| Programa | Academic program |
-| Semestre | Semester/year |
-| Fecha_Registro | Registration date |
-| Personaje_Seleccionado | Selected character |
+## Feature Extractors
 
-</details>
+### Overview
 
-<details>
-<summary><b>2. PHQ9_Respuestas</b> (Click to expand)</summary>
+La extracción de características es el proceso de transformar los datos crudos de audio y video en representaciones numéricas que pueden ser utilizadas para análisis estadístico y machine learning. Este pipeline automatizado procesa las grabaciones de cada participante y genera múltiples tipos de características:
 
-Item-by-item responses for PHQ-9 questionnaire.
+**¿Por qué extraer características?**
+- Los archivos de audio/video crudos no pueden ser directamente utilizados en modelos de ML
+- Las características capturan información relevante (expresiones faciales, patrones acústicos, contenido verbal)
+- Permiten análisis cuantitativo de comportamiento verbal y no verbal
+- Facilitan la comparación entre participantes y la identificación de patrones
 
-| Column | Description |
-|--------|-------------|
-| Numero_Pregunta | Question number (1-9) |
-| Pregunta_Texto | Question text |
-| Respuesta_Cruda | Response text |
-| Valor_Respuesta | Response value (0-3) |
+**Proceso de extracción:**
+1. **Video** → OpenFace extrae AUs faciales, pose de cabeza y dirección de mirada (frame por frame)
+2. **Audio** → OpenSmile extrae características acústicas como pitch, energía y características espectrales
+3. **Opcional**: Embeddings profundos (Wav2Vec2), transcripciones (Whisper), visualizaciones (Mel Spectrogram)
 
-</details>
+**Output**: Archivos estructurados (CSV, NPY, TXT) listos para análisis estadístico o entrenamiento de modelos
 
-<details>
-<summary><b>3. GAD7_Respuestas</b> (Click to expand)</summary>
+---
 
-Item-by-item responses for GAD-7 questionnaire (same structure as PHQ-9).
+### 1. OpenFace (Required) - Video Features
 
-</details>
+Extracts facial features from video recordings.
 
-<details>
-<summary><b>4. Entrevista</b> (Click to expand)</summary>
+**Features:**
+- 35 Facial Action Units (AUs) - intensity (0-5) and presence (0/1)
+- Head pose - rotation (pitch, yaw, roll) and translation (x, y, z)
+- Gaze direction and eye landmarks (2D and 3D)
+- Confidence scores and detection flags
 
-Metadata for each interview question.
+**Output:** CSV files (~700 features per frame)
 
-| Column | Description |
-|--------|-------------|
-| Numero_Pregunta | Question number (1-4) |
-| Pregunta_Texto | Question text |
-| Duracion_Respuesta_Segundos | Response duration |
-| Archivo_Audio | Audio file path |
-| Archivo_Video | Video file path |
-| Personaje_Utilizado | Character used |
+**Processing:** Parallel with ProcessPoolExecutor, video subsampling to 10 FPS
 
-</details>
+### 2. OpenSmile (Required) - Audio Features
 
-<details>
-<summary><b>5. Puntajes_Totales</b> (Click to expand)</summary>
+Extracts acoustic features using eGeMAPSv02 feature set.
 
-Total scores summary.
+**Features:**
+- 88 Low-Level Descriptors (LLDs): pitch, energy, spectral features
+- Functionals: mean, std, min, max, range, percentiles
+- Prosody: F0, energy, voicing
+- Voice quality: jitter, shimmer, HNR
+- Total: ~2,000 features per audio file
 
-| Column | Description |
-|--------|-------------|
-| PHQ9_Total | Total PHQ-9 score (0-27) |
-| GAD7_Total | Total GAD-7 score (0-21) |
-| Personaje_Seleccionado | Selected character |
+**Output:** CSV files
 
-**Clinical Interpretation:**
+### 3. Wav2Vec2 (Optional) - Deep Learning
 
-**PHQ-9 Scores:**
-- 0-4: Minimal depression
-- 5-9: Mild depression
-- 10-14: Moderate depression
-- 15-19: Moderately severe
-- 20-27: Severe depression
+Extracts transformer-based embeddings using multilingual model.
 
-**GAD-7 Scores:**
-- 0-4: Minimal anxiety
-- 5-9: Mild anxiety
-- 10-14: Moderate anxiety
-- 15-21: Severe anxiety
+**Model:** `facebook/wav2vec2-large-xlsr-53` (24-layer, 53 languages)
 
-</details>
+**Output:**
+- Frame-level: (T, 1024) embeddings
+- Aggregated: (6144,) statistics across layers
 
-### Recording Formats
+**Requirements:** GPU recommended, 16GB+ RAM
 
-- **Audio**: WAV, 44.1kHz, Mono, 16-bit
-- **Video**: AVI, 640x480, 30fps, XVID codec
+**Enable:** `--use-wav2vec`
+
+### 4. Whisper (Optional) - Transcription
+
+Transcribes Spanish audio to text.
+
+**Models:** tiny, base, small (default), medium, large-v3
+
+**Output:**
+- TXT: Plain transcription
+- JSON: With word-level timestamps (if `--whisper-timestamps`)
+
+**Enable:** `--use-whisper --whisper-model small`
+
+### 5. Mel Spectrogram (Optional) - Visualization
+
+Generates visual audio representations.
+
+**Output:** PNG images (mel-scaled frequency over time)
+
+**Parameters:** 16kHz, 128 mel bands, 80-8000 Hz range
+
+**Enable:** `--use-mel-spectrogram`
 
 ---
 
 ## Configuration
 
-### Customizing Colors
+**Edit `config.py` for:**
+- Asset paths (`BASE_DIR`)
+- Colors and typography
+- Interview questions
+- Questionnaire items
 
-Edit `config.py`:
+**Edit `extract_features.py` for:**
+- OpenFace path
+- Parallel workers
+- Video subsampling settings
+- Optional extractors
 
+**Example customization:**
 ```python
+# config.py
 class Colors:
     PRIMARY = (26, 115, 191)      # Main theme color
-    BACKGROUND = (242, 245, 250)  # Background color
-    SUCCESS = (38, 173, 97)       # Recording indicator
-    # Modify as needed
-```
+    BACKGROUND = (242, 245, 250)  # Background
 
-### Changing Questions
-
-Edit interview questions:
-
-```python
 class Questionnaires:
     INTERVIEW_QUESTIONS = [
-        "Your question 1",
-        "Your question 2",
-        "Your question 3",
-        "Your question 4",
+        "Your custom question 1",
+        "Your custom question 2",
+        # ...
     ]
-```
-
-Modify questionnaire items:
-
-```python
-class Questionnaires:
-    PHQ9_ITEMS = [
-        "Custom item 1",
-        # Add or remove items
-    ]
-```
-
-### Adjusting Recording Settings
-
-Edit `recorders.py`:
-
-```python
-# Audio settings
-class AudioRecorder:
-    def __init__(self, filename, sample_rate=44100):  # Modify sample rate
-
-# Video settings
-class VideoRecorder:
-    def __init__(self, filename, fps=30.0):  # Modify FPS
 ```
 
 ---
 
-## Development
+## Troubleshooting
 
-### Adding a New Screen
+### Data Collection
 
-1. Create a new class in `screens.py`:
-
+**Problem:** Pygame window doesn't appear
 ```python
-class NewScreen(BaseScreen):
-    def __init__(self, screen, params):
-        super().__init__(screen)
-        # Initialize components
-    
-    def handle_events(self):
-        # Handle user input
-        pass
-    
-    def update(self):
-        # Update logic
-        pass
-    
-    def draw(self):
-        # Render UI
-        pass
+# Solution: Try windowed mode in config.py
+SCREEN = pygame.display.set_mode((1920, 1080))
 ```
 
-2. Use in `main.py`:
+**Problem:** Audio recording fails
+- Windows: Install PyAudio wheel
+- Linux: `sudo apt-get install portaudio19-dev`
+- macOS: `brew install portaudio`
 
-```python
-new_screen = NewScreen(SCREEN, params)
-result = new_screen.run()
+**Problem:** Video shows black screen
+- Check camera permissions
+- Try different camera index: `VideoRecorder(filename, camera_index=1)`
+
+### Feature Extraction
+
+**Problem:** OpenFace not found
+```bash
+python extract_features.py --openface "C:\full\path\to\FeatureExtraction.exe"
 ```
 
-### Adding a New Character
-
-1. Create asset folder: `assets/NewCharacter/`
-2. Add required files (image, videos, audios)
-3. Update `config.py`:
-
-```python
-class Assets:
-    CHARACTERS = {
-        'Ana': {...},
-        'David': {...},
-        'NewCharacter': {
-            'image': os.path.join(BASE_DIR, 'NewCharacter', 'NewCharacter.jpg'),
-            'intro_video': os.path.join(BASE_DIR, 'NewCharacter', 'intro.mp4'),
-            # ... add all paths
-        }
-    }
+**Problem:** Slow processing
+```bash
+# Reduce workers or disable subsampling
+python extract_features.py --max-workers 2
 ```
 
-### Adding a New Questionnaire
-
-1. Add items to `config.py`:
-
-```python
-class Questionnaires:
-    NEW_SCALE_ITEMS = ["Item 1", "Item 2", ...]
-    NEW_SCALE_OPTIONS = ["Never", "Sometimes", "Often", "Always"]
+**Problem:** Out of memory with Wav2Vec2
+```bash
+# Process one participant at a time
+python extract_features.py --participant UTB_001_TIMESTAMP --use-wav2vec
 ```
 
-2. Use in `main.py`:
-
-```python
-new_scale = QuestionnaireScreen(
-    SCREEN,
-    Questionnaires.NEW_SCALE_ITEMS,
-    Questionnaires.NEW_SCALE_OPTIONS,
-    "Scale Name",
-    data_manager,
-    "SCALE_PREFIX"
-)
-responses = new_scale.run()
+**Problem:** Inaccurate transcription
+```bash
+# Use larger Whisper model
+python extract_features.py --use-whisper --whisper-model medium
 ```
 
-3. Add method to `data_manager.py`:
+---
 
-```python
-def add_new_scale_response(self, question_num, item_text, response_raw, response_value):
-    self.new_scale_data.append({...})
-```
+## Privacy & Ethics
 
+**Data Protection:**
+- All data stored locally
+- No external data transmission
+- Anonymous participant IDs
+- Encryption recommended
+
+**Ethical Guidelines:**
+- Informed consent required
+- Right to withdraw
+- Research purposes only
+- IRB/Ethics approval recommended
+
+**GDPR Compliance:**
+- Data access rights
+- Deletion requests
+- Data portability
+- Audit logs
+
+---
+
+## Contributing
+
+Contributions welcome! Please:
+1. Fork the repository
+2. Create feature branch
+3. Follow PEP 8 guidelines
+4. Add docstrings
+5. Test thoroughly
+6. Submit pull request
 
 ---
 
@@ -616,10 +660,38 @@ Copyright (c) 2025 Universidad Tecnológica de Bolívar
 
 ---
 
+## Citation
+
+```bibtex
+@software{emotional_wellbeing_assessment_2025,
+  title = {Emotional Well-Being Assessment System: A Multimodal Approach},
+  author = {Universidad Tecnológica de Bolívar},
+  year = {2025},
+  url = {https://github.com/your-repo/multimodal-instrument}
+}
+```
+
+**Related Tools:**
+
+- **OpenFace**: Baltrusaitis, T., Zadeh, A., Lim, Y. C., & Morency, L. P. (2018). OpenFace 2.0: Facial behavior analysis toolkit. IEEE FG.
+
+- **OpenSmile**: Eyben, F., Wöllmer, M., & Schuller, B. (2010). OpenSMILE: the Munich versatile and fast open-source audio feature extractor. ACM MM.
+
+- **Wav2Vec2**: Baevski, A., Zhou, H., Mohamed, A., & Auli, M. (2020). wav2vec 2.0: A framework for self-supervised learning of speech representations. NeurIPS.
+
+- **Whisper**: Radford, A., Kim, J. W., Xu, T., et al. (2022). Robust speech recognition via large-scale weak supervision. OpenAI.
+
+---
 
 ## Contact
 
 **Universidad Tecnológica de Bolívar**  
+**Research Team**: VerbaNex AI
 **Email**: jalvear@utb.edu.co  
+**Location**: Cartagena, Colombia
 
 ---
+
+**Built at Universidad Tecnológica de Bolívar**
+
+*Advancing mental health assessment through technology*
