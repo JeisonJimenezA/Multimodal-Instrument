@@ -511,20 +511,20 @@ data/UTB_001_20250101_120000/
 
 ### Overview
 
-La extracción de características es el proceso de transformar los datos crudos de audio y video en representaciones numéricas que pueden ser utilizadas para análisis estadístico y machine learning. Este pipeline automatizado procesa las grabaciones de cada participante y genera múltiples tipos de características:
+Feature extraction is the process of transforming raw audio and video data into numerical representations that can be used for statistical analysis and machine learning. This automated pipeline processes each participant's recordings and generates multiple types of features:
 
-**¿Por qué extraer características?**
-- Los archivos de audio/video crudos no pueden ser directamente utilizados en modelos de ML
-- Las características capturan información relevante (expresiones faciales, patrones acústicos, contenido verbal)
-- Permiten análisis cuantitativo de comportamiento verbal y no verbal
-- Facilitan la comparación entre participantes y la identificación de patrones
+**Why extract features?**
+- Raw audio/video files cannot be directly used in ML models
+- Features capture relevant information (facial expressions, acoustic patterns, verbal content)
+- They enable quantitative analysis of verbal and nonverbal behavior
+- They facilitate comparison between participants and pattern identification
 
-**Proceso de extracción:**
-1. **Video** → OpenFace extrae AUs faciales, pose de cabeza y dirección de mirada (frame por frame)
-2. **Audio** → OpenSmile extrae características acústicas como pitch, energía y características espectrales
-3. **Opcional**: Embeddings profundos (Wav2Vec2), transcripciones (Whisper), visualizaciones (Mel Spectrogram)
+**Extraction process:**
+1. **Video** → OpenFace extracts facial AUs, head pose, and gaze direction (frame by frame)
+2. **Audio** → OpenSmile extracts acoustic features such as pitch, energy, and spectral characteristics
+3. **Optional**: Deep embeddings (Wav2Vec2), transcripts (Whisper), visualizations (Mel Spectrogram)
 
-**Output**: Archivos estructurados (CSV, NPY, TXT) listos para análisis estadístico o entrenamiento de modelos
+**Output:** Structured files (CSV, NPY, TXT) ready for statistical analysis or model training
 
 ---
 
