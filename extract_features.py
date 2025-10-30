@@ -864,25 +864,25 @@ Examples:
   python extract_features_fixed.py --participant UTB_001_20250101_120000
   
   # Enable Wav2Vec2 extraction (requires GPU)
-  python extract_features_fixed.py --use-wav2vec
+  python extract_features.py --use-wav2vec
   
   # Enable Mel Spectrogram visualization generation
-  python extract_features_fixed.py --use-mel-spectrogram
+  python extract_features.py --use-mel-spectrogram
   
   # Enable Whisper transcription (Spanish audio to text)
-  python extract_features_fixed.py --use-whisper
+  python extract_features.py --use-whisper
   
   # Enable Whisper with medium model and timestamps
-  python extract_features_fixed.py --use-whisper --whisper-model medium --whisper-timestamps
+  python extract_features.py --use-whisper --whisper-model medium --whisper-timestamps
   
   # Enable all optional features
-  python extract_features_fixed.py --use-wav2vec --use-mel-spectrogram --use-whisper
+  python extract_features.py --use-wav2vec --use-mel-spectrogram --use-whisper
   
   # Disable video subsampling
-  python extract_features_fixed.py --no-subsampling
+  python extract_features.py --no-subsampling
   
   # Custom FPS for subsampling
-  python extract_features_fixed.py --target-fps 10
+  python extract_features.py --target-fps 10
 
 Note: Participants with 3+ recordings are considered complete (4th recording is optional)
         """
