@@ -24,89 +24,141 @@ System for collecting and analyzing emotional well-being data through virtual in
 
 ## System Pipeline
 
-### Complete Processing Pipeline
+### High-Level Overview
+
+```mermaid
+flowchart LR
+    A([Start]) --> B[Phase 1:<br/>Data Collection]
+    B --> C[(Raw Data:<br/>Audio + Video + Excel)]
+    C --> D[Phase 2:<br/>Feature Extraction]
+    D --> E[(Processed Features:<br/>CSV + NPY + TXT/PNG)]
+    E --> F([Analysis & Results])
+    
+    style A fill:#2ecc71,stroke:#27ae60,stroke-width:2px,color:#fff
+    style B fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
+    style C fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
+    style D fill:#e74c3c,stroke:#c0392b,stroke-width:2px,color:#fff
+    style E fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
+    style F fill:#2ecc71,stroke:#27ae60,stroke-width:2px,color:#fff
+```
+
+---
+
+### Phase 1: Data Collection Pipeline
 
 ```mermaid
 flowchart TB
-    Start([System Start]) --> Demo[Demographic Screen]
-    Demo --> CharSelect[Character Selection]
-    CharSelect --> Intro[Introduction Video]
-    Intro --> Interview[Interview Recording<br/>4 Questions]
-    Interview --> RecAV[Simultaneous A/V Recording]
-    RecAV --> PHQ9[PHQ-9 Questionnaire<br/>9 items]
-    PHQ9 --> GAD7[GAD-7 Questionnaire<br/>7 items]
-    GAD7 --> SaveExcel[Generate Excel Report]
-    SaveExcel --> ParticipantFolder[(Participant Folder<br/>UTB_XXX_TIMESTAMP)]
+    Start([Application Start]) --> Demo[1. Demographic Form<br/>Age, Gender, Program]
+    Demo --> Char[2. Character Selection<br/>Ana or David]
+    Char --> Intro[3. Introduction Video<br/>Character presentation]
+    Intro --> Interview[4. Video Interview<br/>4 open-ended questions]
+    Interview --> PHQ9[5. PHQ-9 Questionnaire<br/>Depression screening]
+    PHQ9 --> GAD7[6. GAD-7 Questionnaire<br/>Anxiety screening]
+    GAD7 --> Save[7. Data Export<br/>Generate Excel report]
+    Save --> Output[(Output Folder<br/>UTB_XXX_TIMESTAMP)]
     
-    ParticipantFolder --> AudioFiles[audio/<br/>4 WAV files]
-    ParticipantFolder --> VideoFiles[video/<br/>4 AVI files]
-    ParticipantFolder --> ExcelFile[Excel Report<br/>5 sheets]
+    Output --> Audio[audio/<br/>4 WAV files]
+    Output --> Video[video/<br/>4 AVI files]
+    Output --> Excel[Excel file<br/>5 sheets]
     
-    AudioFiles --> ExtractPipeline{Feature Extraction<br/>Pipeline}
-    VideoFiles --> ExtractPipeline
-    
-    ExtractPipeline --> |Required| VideoProc[Video Processing]
-    ExtractPipeline --> |Required| AudioProc[Audio Processing]
-    ExtractPipeline --> |Optional| DeepProc[Deep Learning]
-    ExtractPipeline --> |Optional| TransProc[Transcription]
-    ExtractPipeline --> |Optional| VisProc[Visualization]
-    
-    VideoProc --> OpenFace[OpenFace Extractor<br/>Parallel Processing]
-    OpenFace --> Subsample[Video Subsampling<br/>Original → 10 FPS]
-    Subsample --> |ProcessPoolExecutor| FaceFeatures[Facial Features CSV<br/>35 AUs + Head Pose + Gaze]
-    
-    AudioProc --> OpenSmile[OpenSmile Extractor<br/>eGeMAPSv02]
-    OpenSmile --> AcousticFeatures[Acoustic Features CSV<br/>88 LLDs + Functionals]
-    
-    DeepProc --> Wav2Vec[Wav2Vec2 Extractor<br/>XLSR-53 Model]
-    Wav2Vec --> EmbeddingsFrames[Frame Embeddings NPY<br/>T × 1024 dimensions]
-    Wav2Vec --> EmbeddingsAgg[Aggregated Embeddings NPY<br/>6144 dimensions]
-    
-    TransProc --> Whisper[Whisper Extractor<br/>Spanish Language]
-    Whisper --> TranscriptTXT[Transcription TXT<br/>Plain text]
-    Whisper --> TranscriptJSON[Transcription JSON<br/>With timestamps]
-    
-    VisProc --> MelSpec[Mel Spectrogram Extractor<br/>128 Mel bands]
-    MelSpec --> SpectrogramPNG[Spectrogram PNG<br/>80-8000 Hz]
-    
-    FaceFeatures --> FeaturesFolder[(features/<br/>Extracted Features)]
-    AcousticFeatures --> FeaturesFolder
-    EmbeddingsFrames --> FeaturesFolder
-    EmbeddingsAgg --> FeaturesFolder
-    TranscriptTXT --> FeaturesFolder
-    TranscriptJSON --> FeaturesFolder
-    SpectrogramPNG --> FeaturesFolder
-    
-    FeaturesFolder --> Analysis[Machine Learning<br/>Analysis]
-    ExcelFile --> Analysis
-    
-    Analysis --> Results([Research Results<br/>Publications])
-    
-    style Start fill:#2ecc71,stroke:#27ae60,stroke-width:3px,color:#fff
+    style Start fill:#2ecc71,stroke:#27ae60,stroke-width:2px,color:#fff
     style Demo fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
-    style CharSelect fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
+    style Char fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
     style Intro fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
     style Interview fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
-    style RecAV fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
     style PHQ9 fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
     style GAD7 fill:#3498db,stroke:#2980b9,stroke-width:2px,color:#fff
-    style SaveExcel fill:#9b59b6,stroke:#8e44ad,stroke-width:2px,color:#fff
-    style ParticipantFolder fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
-    style ExtractPipeline fill:#e74c3c,stroke:#c0392b,stroke-width:3px,color:#fff
-    style VideoProc fill:#f39c12,stroke:#d68910,stroke-width:2px,color:#fff
-    style AudioProc fill:#f39c12,stroke:#d68910,stroke-width:2px,color:#fff
-    style DeepProc fill:#16a085,stroke:#138f77,stroke-width:2px,color:#fff
-    style TransProc fill:#16a085,stroke:#138f77,stroke-width:2px,color:#fff
-    style VisProc fill:#16a085,stroke:#138f77,stroke-width:2px,color:#fff
+    style Save fill:#9b59b6,stroke:#8e44ad,stroke-width:2px,color:#fff
+    style Output fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
+    style Audio fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style Video fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style Excel fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+```
+
+**Duration:** 20-30 minutes per participant
+
+---
+
+### Phase 2: Feature Extraction Pipeline
+
+#### 2.1 Required Extractors
+
+```mermaid
+flowchart TB
+    Input[(Raw Data<br/>UTB_XXX_TIMESTAMP)] --> Video[video/<br/>4 AVI files]
+    Input --> Audio[audio/<br/>4 WAV files]
+    
+    Video --> OpenFace[OpenFace Extractor<br/>Parallel Processing]
+    OpenFace --> Subsample[Subsample to 10 FPS]
+    Subsample --> FaceOut[openface/<br/>4 CSV files<br/>~700 features/frame]
+    
+    Audio --> OpenSmile[OpenSmile Extractor<br/>eGeMAPSv02]
+    OpenSmile --> AcousticOut[opensmile/<br/>4 CSV files<br/>~2000 features/file]
+    
+    FaceOut --> Features[(features/ folder)]
+    AcousticOut --> Features
+    
+    style Input fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
+    style Video fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style Audio fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
     style OpenFace fill:#27ae60,stroke:#229954,stroke-width:2px,color:#fff
     style OpenSmile fill:#27ae60,stroke:#229954,stroke-width:2px,color:#fff
-    style Wav2Vec fill:#8e44ad,stroke:#7d3c98,stroke-width:2px,color:#fff
+    style Subsample fill:#f39c12,stroke:#d68910,stroke-width:1px
+    style FaceOut fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style AcousticOut fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style Features fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
+```
+
+**Features Extracted:**
+- **OpenFace**: 35 Facial Action Units + Head Pose + Gaze Direction
+- **OpenSmile**: Pitch, Energy, MFCCs, Voice Quality, Prosody
+
+---
+
+#### 2.2 Optional Extractors
+
+```mermaid
+flowchart TB
+    Input[(features/ folder)] --> Audio[audio/<br/>4 WAV files]
+    
+    Audio --> W2V[Wav2Vec2<br/>Deep Learning]
+    W2V --> W2VFrames[wav2vec/<br/>*_frames.npy<br/>T × 1024]
+    W2V --> W2VAgg[wav2vec/<br/>*_aggregated.npy<br/>6144 dimensions]
+    
+    Audio --> Whisper[Whisper<br/>Transcription]
+    Whisper --> WhisperTXT[whisper/<br/>*_transcription.txt]
+    Whisper --> WhisperJSON[whisper/<br/>*_transcription.json<br/>with timestamps]
+    
+    Audio --> MelSpec[Mel Spectrogram<br/>Visualization]
+    MelSpec --> MelPNG[mel_spectrogram/<br/>*.png<br/>128 mel bands]
+    
+    W2VFrames --> Output[(features/ folder)]
+    W2VAgg --> Output
+    WhisperTXT --> Output
+    WhisperJSON --> Output
+    MelPNG --> Output
+    
+    style Input fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
+    style Audio fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style W2V fill:#8e44ad,stroke:#7d3c98,stroke-width:2px,color:#fff
     style Whisper fill:#8e44ad,stroke:#7d3c98,stroke-width:2px,color:#fff
     style MelSpec fill:#8e44ad,stroke:#7d3c98,stroke-width:2px,color:#fff
-    style FeaturesFolder fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
-    style Analysis fill:#e67e22,stroke:#d35400,stroke-width:2px,color:#fff
-    style Results fill:#2ecc71,stroke:#27ae60,stroke-width:3px,color:#fff
+    style W2VFrames fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style W2VAgg fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style WhisperTXT fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style WhisperJSON fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style MelPNG fill:#95a5a6,stroke:#7f8c8d,stroke-width:1px
+    style Output fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
 ```
+
+**Optional Features:**
+- **Wav2Vec2**: Deep learning embeddings for transfer learning
+- **Whisper**: Spanish text transcription with timestamps
+- **Mel Spectrogram**: Visual audio representation
+
+**Enable with:** `--use-wav2vec --use-whisper --use-mel-spectrogram`
+
+---
 
 ### Module Architecture
 
@@ -689,9 +741,3 @@ Copyright (c) 2025 Universidad Tecnológica de Bolívar
 **Research Team**: VerbaNex AI
 **Email**: jalvear@utb.edu.co  
 **Location**: Cartagena, Colombia
-
----
-
-**Built at Universidad Tecnológica de Bolívar**
-
-*Advancing mental health assessment through technology*
