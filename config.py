@@ -108,6 +108,8 @@ class Assets:
             - 'image': Path to character's profile image
             - 'intro_video': Path to character's introduction video
             - 'intro_audio': Path to character's introduction audio
+            - 'formularios_video': Path to character's questionnaires video
+            - 'formularios_audio': Path to character's questionnaires audio
             - 'videos': Dictionary of paths to question videos
             - 'audios': Dictionary of paths to question audio files
     """
@@ -116,6 +118,8 @@ class Assets:
             'image': os.path.join(BASE_DIR, 'Ana', 'Ana.jpg'),
             'intro_video': os.path.join(BASE_DIR, 'Ana', 'intro.mp4'),
             'intro_audio': os.path.join(BASE_DIR, 'Ana', 'intro_audio.wav'),
+            'formularios_video': os.path.join(BASE_DIR, 'Ana', 'formularios.mp4'),
+            'formularios_audio': os.path.join(BASE_DIR, 'Ana', 'formularios_audio.wav'),
             'videos': {f'q{i}': os.path.join(BASE_DIR, 'Ana', f'q{i}.mp4') for i in range(1, 5)},
             'audios': {f'q{i}': os.path.join(BASE_DIR, 'Ana', f'q{i}_audio.wav') for i in range(1, 5)},
         },
@@ -123,6 +127,8 @@ class Assets:
             'image': os.path.join(BASE_DIR, 'David', 'David.jpg'),
             'intro_video': os.path.join(BASE_DIR, 'David', 'intro.mp4'),
             'intro_audio': os.path.join(BASE_DIR, 'David', 'intro_audio.wav'),
+            'formularios_video': os.path.join(BASE_DIR, 'David', 'formularios.mp4'),
+            'formularios_audio': os.path.join(BASE_DIR, 'David', 'formularios_audio.wav'),
             'videos': {f'q{i}': os.path.join(BASE_DIR, 'David', f'q{i}.mp4') for i in range(1, 5)},
             'audios': {f'q{i}': os.path.join(BASE_DIR, 'David', f'q{i}_audio.wav') for i in range(1, 5)},
         }

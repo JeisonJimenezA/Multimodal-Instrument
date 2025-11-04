@@ -357,7 +357,7 @@ class InfoScreen(BaseScreen):
         button_text (str, optional): Text for the continue button
         progress (float, optional): Progress value for progress bar (0.0 to 1.0)
         show_video (bool, optional): Whether to show video content
-        video_type (str, optional): Type of video to show ('intro' or 'question')
+        video_type (str, optional): Type of video to show ('intro', 'formularios', or 'question')
         video_key (str, optional): Key for specific question video
         selected_character (str, optional): Selected character name for video content
 
@@ -398,6 +398,9 @@ class InfoScreen(BaseScreen):
                 if video_type == 'intro':
                     video_path = Assets.CHARACTERS[selected_character]['intro_video']
                     audio_path = Assets.CHARACTERS[selected_character]['intro_audio']
+                elif video_type == 'formularios':
+                    video_path = Assets.CHARACTERS[selected_character]['formularios_video']
+                    audio_path = Assets.CHARACTERS[selected_character]['formularios_audio']
                 elif video_type == 'question' and video_key:
                     video_path = Assets.CHARACTERS[selected_character]['videos'][video_key]
                     audio_path = Assets.CHARACTERS[selected_character]['audios'][video_key]

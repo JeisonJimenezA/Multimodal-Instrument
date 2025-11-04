@@ -8,7 +8,7 @@
 
 
 
-Hola, un gusto saludarte. 
+Hola, un gusto saludarte.
 
 
 
@@ -28,13 +28,13 @@ A continuación, te haré cuatro preguntas sobre cómo te has sentido recienteme
 
 
 
-### Ana: 
+### Ana:
 
 
 
 
 
-Hola, un gusto saludarte. 
+Hola, un gusto saludarte.
 
 
 
@@ -54,7 +54,7 @@ A continuación, te haré cuatro preguntas sobre cómo te has sentido recienteme
 
 ##### 
 
-##### **Instrucciones:** 
+##### **Instrucciones:**
 
 
 
@@ -67,6 +67,14 @@ Manos relajadas a la altura del pecho, palmas ligeramente hacia arriba en gesto 
 Contacto visual directo y cálido
 
 
+
+Expresión facial serena con ligera empatía
+
+Cejas relajadas, rostro receptivo sin tensión
+
+Manos con gestos medidos y contenidos
+
+Contacto visual constante, compasivo y respetuoso
 
 
 
@@ -92,7 +100,7 @@ No te apresures. Cuando te sientas preparado o preparada, solo presiona el botó
 
 
 
-##### **Pregunta 2:** 
+##### **Pregunta 2:**
 
 
 
@@ -130,7 +138,7 @@ Piensa con calma, y cuando estés listo o lista, graba tu respuesta.
 
 
 
-##### **Pregunta 4:** 
+##### **Pregunta 4:**
 
 
 
@@ -139,4 +147,28 @@ Hemos llegado a la última pregunta de esta primera parte. Ahora es tu turno de 
 ¿Hay algo más que quieras compartir sobre cómo te has sentido? Algo sobre tu bienestar emocional o mental que no hayamos cubierto y que consideres importante mencionar?
 
 Este es tu espacio. Puedes compartir lo que quieras. Cuando estés preparado o preparada, adelante.
+
+
+
+\## Transición: 
+
+
+
+Gracias por compartir tus experiencias,
+
+
+
+Ahora responderás dos formularios breves sobre cómo 
+
+te has sentido en las últimas dos semanas.
+
+
+
+Solo indica la frecuencia de cada situación. 
+
+No hay respuestas correctas o incorrectas.
+
+
+
+Responde con honestidad.
 

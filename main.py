@@ -124,6 +124,8 @@ def main():
         "PHQ-9 y GAD-7",
         "\n A continuación, completarás dos formularios estandarizados que nos ayudarán a comprender mejor como te has sentido durante las últimas dos semanas.",
         "COMENZAR",
+        show_video=True,
+        video_type='formularios',
         selected_character=selected_character
     )
     questionnaire_intro.run()
