@@ -160,9 +160,9 @@ class Questionnaires:
         "\n Ha tenido dificultad para quedarse o permanecer dormido(a), o ha dormido demasiado",
         "\n Se ha sentido cansado(a) o con poca energía",
         "\n Sin apetito o ha comido en exceso",
-        "\n Se ha sentido mal con usted mismo(a)",
-        "\n Ha tenido dificultad para concentrarse en ciertas actividades",
-        "\n Se ha movido o hablado tan lento que otras personas podrían haberlo notado",
+        "\n Se ha sentido mal con usted mismo(a) – o que es un fracaso o que ha quedado mal con usted mismo(a) o con su familia",
+        "\n Ha tenido dificultad para concentrarse en ciertas actividades, tales como leer o ver la televisión",
+        "\n ¿Se ha movido o hablado tan lento que otras personas podrían haberlo notado? o lo contrario – muy inquieto(a) o agitado(a) que ha estado moviéndose mucho más de lo normal",
         "\n Pensamientos de que estaría mejor muerto(a) o de lastimarse de alguna manera"
     ]
     
