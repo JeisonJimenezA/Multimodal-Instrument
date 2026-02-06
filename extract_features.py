@@ -5,14 +5,6 @@ This module provides a comprehensive pipeline for extracting audio and video
 features from participant recordings. It coordinates multiple feature extractors
 (OpenFace, OpenSmile, Wav2Vec2, Mel Spectrogram) and manages the processing workflow.
 
-FIXES APPLIED (v3):
-- Accepts participants with 3+ recordings as complete (4th recording is optional)
-- Uses ProcessPoolExecutor for real parallelism (not threading)
-- No pickle issues - removed Manager/Lock (not needed with ProcessPoolExecutor)
-- Consistent max_workers default (None = cpu_count - 1)
-- No timeout limitation on video processing
-- Fixed CSV naming to match video names exactly
-
 The pipeline:
     1. Scans participant data directories
     2. Identifies participants requiring processing
@@ -29,6 +21,7 @@ Modified: Parallel processing version (FIXED v3 - Optional 4th recording)
 import os
 import sys
 import argparse
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -40,6 +33,7 @@ from extractors.opensmile_extractor import OpenSmileExtractor
 from extractors.wav2vec_extractor import Wav2VecExtractor
 from extractors.mel_spectrogram import MelSpectrogramExtractor
 from extractors.whisper_extractor import WhisperExtractor
+from extractors.feature_synchronizer import FeatureSynchronizerExcel
 
 
 
@@ -54,14 +48,6 @@ class FeatureExtractor:
     - Optional deep learning features with Wav2Vec2
     - Optional audio transcription with Whisper
     - Progress logging and error handling
-    
-    FIXES (v3):
-    - Now considers participants with 3+ recordings as complete (4th is optional)
-    - Uses ProcessPoolExecutor (not ThreadPoolExecutor) for real parallelism
-    - No pickle issues - removed Manager/Lock dependency
-    - Consistent max_workers default across all components
-    - No timeout limit on video processing
-    - CSV files named to match video files exactly
     
     Attributes:
         data_dir (str): Root directory containing participant data
@@ -90,12 +76,16 @@ class FeatureExtractor:
                  openface_path=r"C:\IA\OpenFace\FeatureExtraction.exe",
                  use_wav2vec=False,
                  use_mel_spectrogram=False,
-                 use_whisper=False,
+                 use_whisper=True,  # CHANGED: Enabled by default for transcriptions
                  whisper_model='small',
-                 whisper_timestamps=False,
+                 whisper_timestamps=True,  # CHANGED: Enabled by default for utterance mapping
                  max_workers=None,  # FIXED: None = auto (cpu_count - 1)
                  use_subsampling=True,
-                 target_fps=10):
+                 target_fps=10,
+                 use_sync=True,
+                 vad_threshold=0.02,
+                 vad_min_duration=0.5,
+                 vad_min_silence=0.3):
         """
         Initialize the feature extraction pipeline with parallel processing.
         
@@ -116,6 +106,7 @@ class FeatureExtractor:
         self.use_mel_spectrogram = use_mel_spectrogram
         self.use_whisper = use_whisper
         self.max_workers = max_workers
+        self.use_sync = use_sync
         
         # Initialize extractors
         self._print_header("INITIALIZING EXTRACTORS (PARALLEL VERSION - FIXED v3)")
@@ -167,6 +158,9 @@ class FeatureExtractor:
                     language='es'
                 )
                 print("[INFO] Whisper transcription extractor enabled")
+                print(f"       Model: {whisper_model}")
+                print(f"       Timestamps: {'Enabled' if whisper_timestamps else 'Disabled'}")
+                print(f"       Language: Spanish")
             except Exception as e:
                 print(f"[WARNING] Failed to initialize Whisper: {e}")
                 print("[INFO] Continuing without Whisper transcription")
@@ -176,6 +170,25 @@ class FeatureExtractor:
             print("[INFO] Whisper transcription extractor disabled")
             self.whisper = None
         
+        
+        # Initialize synchronizer
+        if self.use_sync:
+            try:
+                self.synchronizer = FeatureSynchronizerExcel(
+                    vad_energy_threshold=vad_threshold,
+                    vad_min_duration=vad_min_duration,
+                    vad_min_silence=vad_min_silence,
+                    output_format='excel'
+                )
+                print("[INFO] Feature synchronizer enabled")
+            except Exception as e:
+                print(f"[WARNING] Failed to initialize synchronizer: {e}")
+                print("[INFO] Continuing without synchronization")
+                self.use_sync = False
+                self.synchronizer = None
+        else:
+            print("[INFO] Feature synchronizer disabled")
+            self.synchronizer = None
         print()
     
     def scan_participants(self):
@@ -255,8 +268,9 @@ class FeatureExtractor:
         A recording is considered complete when it has:
         - Video features: CSV file from OpenFace (video_QXX.csv)
         - Audio features (OpenSmile): 3 files (eGeMAPS, MFCC frames, MFCC agg)
-        - Audio features (Wav2Vec2): 2 files if enabled
-        - Mel Spectrogram: PNG file if enabled
+        - Audio transcription (Whisper): TXT file (MANDATORY)
+        - Audio features (Wav2Vec2): 2 files if enabled (optional)
+        - Mel Spectrogram: PNG file if enabled (optional)
         
         Args:
             participant_path (str): Path to participant's root directory
@@ -265,8 +279,8 @@ class FeatureExtractor:
             bool: True if at least MIN_REQUIRED_RECORDINGS complete, False otherwise
         """
         features_path = os.path.join(participant_path, 'features')
-        video_path = os.path.join(features_path, 'video')
-        audio_path = os.path.join(features_path, 'audio')
+        video_path = os.path.join(features_path, 'video')  # Features from OpenFace
+        audio_path = os.path.join(features_path, 'audio')  # Features from OpenSmile
         
         # Check subdirectories exist
         if not os.path.exists(video_path) or not os.path.exists(audio_path):
@@ -297,14 +311,8 @@ class FeatureExtractor:
                 ]):
                     recording_complete = False
             
-            # Check Wav2Vec2 files if enabled
-            if self.use_wav2vec and recording_complete:
-                audio_prefix = f'audio_Q{i:02d}'
-                w2v_frames = os.path.join(audio_path, f'{audio_prefix}_wav2vec_frames.csv')
-                w2v_agg = os.path.join(audio_path, f'{audio_prefix}_wav2vec_aggregated.csv')
-                
-                if not os.path.exists(w2v_frames) or not os.path.exists(w2v_agg):
-                    recording_complete = False
+            # Note: Wav2Vec2 and Mel Spectrogram are optional features
+            # They do not affect whether a recording is considered complete
             
             # Check Mel Spectrogram PNG files if enabled
             if self.use_mel_spectrogram and recording_complete:
@@ -314,10 +322,11 @@ class FeatureExtractor:
                 if not os.path.exists(mel_png):
                     recording_complete = False
             
-            # Check Whisper transcription files if enabled
-            if self.use_whisper and recording_complete:
+            # Check Whisper transcription files (MANDATORY)
+            if recording_complete:
                 audio_prefix = f'audio_Q{i:02d}'
-                transcription_txt = os.path.join(audio_path, f'{audio_prefix}_transcription.txt')
+                transcription_dir = os.path.join(features_path, 'transcription')
+                transcription_txt = os.path.join(transcription_dir, f'{audio_prefix}_transcription.txt')
                 
                 if not os.path.exists(transcription_txt):
                     recording_complete = False
@@ -404,13 +413,16 @@ class FeatureExtractor:
             print(f"[ERROR] Participant directory not found: {participant_path}")
             return
         
-        # Create feature directories
+        # Create feature directories with descriptive names
         features_path = os.path.join(participant_path, 'features')
-        video_features_path = os.path.join(features_path, 'video')
-        audio_features_path = os.path.join(features_path, 'audio')
+        video_features_path = os.path.join(features_path, 'video')  # RENAMED: was openface
+        audio_features_path = os.path.join(features_path, 'audio')  # RENAMED: was opensmile
+        transcription_path = os.path.join(features_path, 'transcription')  # RENAMED: was whisper
         
         os.makedirs(video_features_path, exist_ok=True)
         os.makedirs(audio_features_path, exist_ok=True)
+        if self.use_whisper:
+            os.makedirs(transcription_path, exist_ok=True)
         
         # Initialize logging
         log_path = os.path.join(features_path, 'extraction_log.txt')
@@ -553,33 +565,8 @@ class FeatureExtractor:
                 stats['audios_mfcc_agg_failed'] += 1
                 log_lines.append(f"  MFCC (aggregated): FAILED")
             
-            # Wav2Vec2 features (if enabled)
-            if self.use_wav2vec:
-                try:
-                    wav2vec_results = self.wav2vec.extract_all(
-                        audio_path,
-                        audio_features_path
-                    )
-                except Exception as e:
-                    print(f"  [ERROR] Wav2Vec2 extraction failed: {e}")
-                    wav2vec_results = {
-                        'frames': {'success': False},
-                        'aggregated': {'success': False}
-                    }
-                
-                if wav2vec_results['frames']['success']:
-                    stats['audios_wav2vec_frames_success'] += 1
-                    log_lines.append(f"  Wav2Vec2 (frames): SUCCESS")
-                else:
-                    stats['audios_wav2vec_frames_failed'] += 1
-                    log_lines.append(f"  Wav2Vec2 (frames): FAILED")
-                
-                if wav2vec_results['aggregated']['success']:
-                    stats['audios_wav2vec_agg_success'] += 1
-                    log_lines.append(f"  Wav2Vec2 (aggregated): SUCCESS")
-                else:
-                    stats['audios_wav2vec_agg_failed'] += 1
-                    log_lines.append(f"  Wav2Vec2 (aggregated): FAILED")
+            # Note: Wav2Vec2 is processed AFTER Whisper to use utterance boundaries
+            # This will be done in a separate pass after all transcriptions are complete
             
             # Mel Spectrogram visualization (if enabled)
             if self.use_mel_spectrogram:
@@ -603,10 +590,13 @@ class FeatureExtractor:
                     log_lines.append(f"  Mel Spectrogram: ERROR - {str(e)}")
             
             # Whisper transcription (if enabled)
-            if self.use_whisper:
+            if self.use_whisper and self.whisper:
+                whisper_dir = os.path.join(features_path, 'transcription')  # RENAMED: was whisper
+                os.makedirs(whisper_dir, exist_ok=True)
+                
                 try:
                     # Generate output prefix for transcription
-                    output_prefix = os.path.join(audio_features_path, f'audio_Q{i:02d}')
+                    output_prefix = os.path.join(whisper_dir, f'audio_Q{i:02d}')
                     
                     success, message, txt_path = self.whisper.extract_features(
                         audio_path,
@@ -622,6 +612,33 @@ class FeatureExtractor:
                 except Exception as e:
                     stats['audios_whisper_failed'] += 1
                     log_lines.append(f"  Whisper transcription: ERROR - {str(e)}")
+            
+            log_lines.append("")
+        
+# ===============================================
+        # FEATURE SYNCHRONIZATION
+        # ===============================================
+        if self.use_sync and hasattr(self, 'synchronizer') and self.synchronizer:
+            self._print_header("FEATURE SYNCHRONIZATION")
+            log_lines.append("FEATURE SYNCHRONIZATION")
+            log_lines.append("-" * 60)
+            
+            try:
+                sync_stats = self.synchronizer.process_participant(
+                    participant_path,
+                    whisper_extractor=self.whisper if self.use_whisper else None,
+                    wav2vec_extractor=self.wav2vec if self.use_wav2vec else None
+                )
+                
+                log_lines.append(f"Synchronized: {sync_stats['success']}/4 recordings")
+                log_lines.append(f"Failed: {sync_stats['failed']}/4 recordings")
+                print(f"\n[SUCCESS] Synchronized {sync_stats['success']}/4 recordings")
+                
+            except Exception as e:
+                log_lines.append(f"Synchronization FAILED: {str(e)}")
+                print(f"[ERROR] Synchronization failed: {e}")
+                import traceback
+                traceback.print_exc()
             
             log_lines.append("")
         
@@ -918,9 +935,9 @@ Note: Participants with 3+ recordings are considered complete (4th recording is 
     )
     
     parser.add_argument(
-        '--use-whisper',
+        '--no-whisper',
         action='store_true',
-        help='Enable audio transcription with Whisper (Spanish)'
+        help='Disable audio transcription with Whisper (enabled by default)'
     )
     
     parser.add_argument(
@@ -932,9 +949,9 @@ Note: Participants with 3+ recordings are considered complete (4th recording is 
     )
     
     parser.add_argument(
-        '--whisper-timestamps',
+        '--no-whisper-timestamps',
         action='store_true',
-        help='Include timestamps in Whisper transcriptions (saves JSON file)'
+        help='Disable timestamps in Whisper transcriptions (enabled by default)'
     )
     
     # FIXED: Parallel processing arguments
@@ -958,6 +975,35 @@ Note: Participants with 3+ recordings are considered complete (4th recording is 
         help='Target FPS for video subsampling (default: 10)'
     )
     
+    # Synchronization parameters
+    parser.add_argument(
+        '--no-sync',
+        action='store_true',
+        help='Disable feature synchronization'
+    )
+    
+    parser.add_argument(
+        '--vad-threshold',
+        type=float,
+        default=0.02,
+        help='VAD energy threshold for utterance detection (default: 0.02)'
+    )
+    
+    parser.add_argument(
+        '--vad-min-duration',
+        type=float,
+        default=0.5,
+        help='Minimum utterance duration in seconds (default: 0.5)'
+    )
+    
+    parser.add_argument(
+        '--vad-min-silence',
+        type=float,
+        default=0.3,
+        help='Minimum silence between utterances in seconds (default: 0.3)'
+    )
+
+    
     args = parser.parse_args()
     
     # Initialize feature extractor with TRUE parallel support
@@ -966,12 +1012,16 @@ Note: Participants with 3+ recordings are considered complete (4th recording is 
         openface_path=args.openface,
         use_wav2vec=args.use_wav2vec,
         use_mel_spectrogram=args.use_mel_spectrogram,
-        use_whisper=args.use_whisper,
+        use_whisper=not args.no_whisper,  # CHANGED: inverted logic
         whisper_model=args.whisper_model,
-        whisper_timestamps=args.whisper_timestamps,
-        max_workers=args.max_workers,  # FIXED: None will auto-select
+        whisper_timestamps=not args.no_whisper_timestamps,  # CHANGED: inverted logic
+        max_workers=args.max_workers,
         use_subsampling=not args.no_subsampling,
-        target_fps=args.target_fps
+        target_fps=args.target_fps,
+        use_sync=not args.no_sync,
+        vad_threshold=args.vad_threshold,
+        vad_min_duration=args.vad_min_duration,
+        vad_min_silence=args.vad_min_silence
     )
     
     # Process participant(s)

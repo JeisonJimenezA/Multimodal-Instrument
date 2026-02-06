@@ -86,6 +86,11 @@ class WhisperExtractor:
         # Load model
         self.model = self._load_model()
         
+        # Load BETO for text embeddings
+        self.beto_tokenizer = None
+        self.beto_model = None
+        self._load_beto()
+        
         print(f"[INFO] WhisperExtractor initialized:")
         print(f"       Model: {self.model_size}")
         print(f"       Device: {self.device}")
@@ -417,6 +422,79 @@ class WhisperExtractor:
             dict: Model sizes and their characteristics
         """
         return WhisperExtractor.MODEL_SIZES
+
+    def _load_beto(self):
+        """Load BETO model for Spanish text embeddings."""
+        try:
+            from transformers import AutoTokenizer, AutoModel
+            import torch
+            
+            print("[INFO] Loading BETO model for text embeddings...")
+            self.beto_tokenizer = AutoTokenizer.from_pretrained("dccuchile/bert-base-spanish-wwm-cased")
+            self.beto_model = AutoModel.from_pretrained("dccuchile/bert-base-spanish-wwm-cased")
+            
+            # Set to evaluation mode
+            self.beto_model.eval()
+            
+            # Move to GPU if available
+            if torch.cuda.is_available():
+                self.beto_model = self.beto_model.cuda()
+                print("[INFO] BETO model loaded on GPU")
+            else:
+                print("[INFO] BETO model loaded on CPU")
+                
+        except Exception as e:
+            print(f"[WARNING] Failed to load BETO model: {e}")
+            print("[INFO] Text embeddings will not be available")
+            self.beto_tokenizer = None
+            self.beto_model = None
+    
+    def get_text_embeddings(self, text: str):
+        """
+        Get BETO embeddings for text.
+        
+        Args:
+            text (str): Input text
+            
+        Returns:
+            numpy.ndarray: 768-dimensional embedding vector, or None if BETO not available
+        """
+        if self.beto_tokenizer is None or self.beto_model is None:
+            return None
+        
+        if not text or text.strip() == "" or text == "[no speech detected]":
+            return None
+        
+        try:
+            import torch
+            import numpy as np
+            
+            # Tokenize
+            inputs = self.beto_tokenizer(
+                text,
+                return_tensors="pt",
+                truncation=True,
+                max_length=512,
+                padding=True
+            )
+            
+            # Move to GPU if model is on GPU
+            if next(self.beto_model.parameters()).is_cuda:
+                inputs = {k: v.cuda() for k, v in inputs.items()}
+            
+            # Get embeddings
+            with torch.no_grad():
+                outputs = self.beto_model(**inputs)
+            
+            # Use [CLS] token embedding (first token)
+            embeddings = outputs.last_hidden_state[:, 0, :].cpu().numpy()[0]
+            
+            return embeddings
+            
+        except Exception as e:
+            print(f"[WARNING] Failed to get BETO embeddings: {e}")
+            return None
+
 
 
 def main():

@@ -53,11 +53,19 @@ class OpenSmileExtractor:
     
     def __init__(self) -> None:
         """Initialize OpenSMILE extractors."""
+        # eGeMAPSv02 - Aggregated (88 features, 1 row)
         self.smile_egemaps = opensmile.Smile(
             feature_set=opensmile.FeatureSet.eGeMAPSv02,
             feature_level=opensmile.FeatureLevel.Functionals
         )
         
+        # eGeMAPSv02 - LLDs frame-by-frame (NEW for synchronization)
+        self.smile_egemaps_lld = opensmile.Smile(
+            feature_set=opensmile.FeatureSet.eGeMAPSv02,
+            feature_level=opensmile.FeatureLevel.LowLevelDescriptors
+        )
+        
+        # ComParE for MFCCs frame-by-frame
         self.smile_mfcc_lld = opensmile.Smile(
             feature_set=opensmile.FeatureSet.ComParE_2016,
             feature_level=opensmile.FeatureLevel.LowLevelDescriptors
@@ -67,6 +75,7 @@ class OpenSmileExtractor:
         logger.info("  eGeMAPSv02: 88 features (pitch, jitter, shimmer, "
                    "HNR, 4 MFCCs)")
         logger.info("  ComParE MFCCs: 14 coefficients (frames + aggregated)")
+        
     
     def extract_egemaps(
         self,
@@ -123,6 +132,87 @@ class OpenSmileExtractor:
                 f"Error processing audio: {str(e)}"
             )
     
+
+    def extract_egemaps_llds(
+        self,
+        audio_path: str,
+        output_path: str
+    ) -> Dict[str, Optional[object]]:
+        """
+        Extract eGeMAPSv02 Low-Level Descriptors (frame-by-frame).
+        
+        This extracts frame-by-frame features for temporal synchronization.
+        Includes all base features from eGeMAPSv02 before aggregation:
+        - F0 (pitch)
+        - Loudness
+        - Spectral features
+        - Voice quality (jitter, shimmer, HNR)
+        
+        Args:
+            audio_path: Path to audio file.
+            output_path: Path to save CSV output.
+            
+        Returns:
+            Dictionary containing:
+                - success (bool): Whether extraction succeeded
+                - csv_path (str): Path to output CSV
+                - n_frames (int): Number of frames
+                - n_features (int): Number of LLD features
+                - error (str): Error message if failed
+        """
+        if not os.path.exists(audio_path):
+            return self._create_error_result(
+                f"Audio file not found: {audio_path}",
+                include_frames=True
+            )
+        
+        logger.info(
+            f"Processing eGeMAPSv02 LLDs (frames): {os.path.basename(audio_path)}"
+        )
+        
+        try:
+            # Extract LLDs
+            features = self.smile_egemaps_lld.process_file(audio_path)
+            
+            # Get or create timestamp column
+            timestamp_col = self._get_or_create_timestamp(features)
+            
+            # Get all feature columns (exclude metadata if any)
+            feature_cols = [col for col in features.columns if col != timestamp_col]
+            
+            # Reorder: timestamp first, then features
+            selected_cols = [timestamp_col] + feature_cols
+            egemaps_features = features[selected_cols].copy()
+            
+            # Rename timestamp column for consistency
+            egemaps_features.rename(columns={timestamp_col: 'frameTime'}, inplace=True)
+            
+            # Save to CSV
+            os.makedirs(os.path.dirname(output_path), exist_ok=True)
+            egemaps_features.to_csv(output_path, sep=';', index=False)
+            
+            n_frames = len(egemaps_features)
+            n_features = len(feature_cols)
+            
+            logger.info(
+                f"eGeMAPSv02 LLDs completed: {n_frames} frames x "
+                f"{n_features} features"
+            )
+            
+            return {
+                'success': True,
+                'csv_path': output_path,
+                'n_frames': n_frames,
+                'n_features': n_features,
+                'error': None
+            }
+            
+        except Exception as e:
+            return self._create_error_result(
+                f"Error processing audio: {str(e)}",
+                include_frames=True
+            )
+
     def extract_mfcc_frames(
         self,
         audio_path: str,
@@ -296,8 +386,14 @@ class OpenSmileExtractor:
         
         logger.info(f"Processing audio file: {audio_name}")
         
+        # NEW: eGeMAPS LLDs path
+        egemaps_llds_path = os.path.join(
+            output_dir, f"{audio_name}_eGeMAPS_LLDs.csv"
+        )
+        
         results = {
             'egemaps': self.extract_egemaps(audio_path, egemaps_path),
+            'egemaps_llds': self.extract_egemaps_llds(audio_path, egemaps_llds_path),  # NEW
             'mfcc_frames': self.extract_mfcc_frames(
                 audio_path, mfcc_frames_path
             ),
@@ -308,7 +404,7 @@ class OpenSmileExtractor:
         
         success_count = sum(1 for r in results.values() if r['success'])
         logger.info(
-            f"Extraction completed: {success_count}/3 successful extractions"
+            f"Extraction completed: {success_count}/4 successful extractions"  # Changed from 3 to 4
         )
         
         return results

@@ -90,11 +90,11 @@ flowchart TB
     
     Video --> OpenFace[OpenFace Extractor<br/>Parallel Processing]
     OpenFace --> Subsample[Subsample to 10 FPS]
-    Subsample --> FaceOut[openface/<br/>4 CSV files<br/>~700 features/frame]
-    
+    Subsample --> FaceOut[video/<br/>4 CSV files<br/>~700 features/frame]
+
     Audio --> OpenSmile[OpenSmile Extractor<br/>eGeMAPSv02]
-    OpenSmile --> AcousticOut[opensmile/<br/>4 CSV files<br/>~2000 features/file]
-    
+    OpenSmile --> AcousticOut[audio/<br/>CSV files<br/>eGeMAPS + MFCC]
+
     FaceOut --> Features[(features/ folder)]
     AcousticOut --> Features
     
@@ -122,16 +122,16 @@ flowchart TB
     Input[(features/ folder)] --> Audio[audio/<br/>4 WAV files]
     
     Audio --> W2V[Wav2Vec2<br/>Deep Learning]
-    W2V --> W2VFrames[wav2vec/<br/>*_frames.npy<br/>T × 1024]
-    W2V --> W2VAgg[wav2vec/<br/>*_aggregated.npy<br/>6144 dimensions]
-    
+    W2V --> W2VFrames[audio/<br/>*_wav2vec_frames.npy<br/>T × 1024]
+    W2V --> W2VAgg[audio/<br/>*_wav2vec_aggregated.npy<br/>6144 dimensions]
+
     Audio --> Whisper[Whisper<br/>Transcription]
-    Whisper --> WhisperTXT[whisper/<br/>*_transcription.txt]
-    Whisper --> WhisperJSON[whisper/<br/>*_transcription.json<br/>with timestamps]
-    
+    Whisper --> WhisperTXT[transcription/<br/>*_transcription.txt]
+    Whisper --> WhisperJSON[transcription/<br/>*_transcription.json<br/>with timestamps]
+
     Audio --> MelSpec[Mel Spectrogram<br/>Visualization]
-    MelSpec --> MelPNG[mel_spectrogram/<br/>*.png<br/>128 mel bands]
-    
+    MelSpec --> MelPNG[audio/<br/>*_mel_spectrogram.png<br/>128 mel bands]
+
     W2VFrames --> Output[(features/ folder)]
     W2VAgg --> Output
     WhisperTXT --> Output
@@ -151,12 +151,13 @@ flowchart TB
     style Output fill:#34495e,stroke:#2c3e50,stroke-width:2px,color:#fff
 ```
 
-**Optional Features:**
-- **Wav2Vec2**: Deep learning embeddings for transfer learning
-- **Whisper**: Spanish text transcription with timestamps
-- **Mel Spectrogram**: Visual audio representation
+**Optional/Default Features:**
+- **Wav2Vec2**: Deep learning embeddings for transfer learning (optional)
+- **Whisper**: Spanish text transcription with timestamps (enabled by default)
+- **Mel Spectrogram**: Visual audio representation (optional)
+- **Feature Synchronizer**: Multimodal alignment with VAD (enabled by default)
 
-**Enable with:** `--use-wav2vec --use-whisper --use-mel-spectrogram`
+**Enable with:** `--use-wav2vec --use-mel-spectrogram` (Whisper enabled by default)
 
 ---
 
@@ -175,11 +176,12 @@ graph TB
     
     subgraph Phase2[PHASE 2: Feature Extraction]
         Extract[extract_features.py<br/>Pipeline Coordinator<br/>Batch Processing]
-        OF[openface_parallel.py<br/>Video Features<br/>ProcessPoolExecutor]
-        OS[opensmile_extractor.py<br/>Audio Features<br/>eGeMAPSv02]
-        W2V[Wav2Vec2<br/>Deep Learning<br/>Optional]
-        WSP[whisper_extractor.py<br/>Transcription<br/>Optional]
-        MEL[mel_spectrogram.py<br/>Visualization<br/>Optional]
+        OF[extractors/openface_parallel.py<br/>Video Features<br/>ProcessPoolExecutor]
+        OS[extractors/opensmile_extractor.py<br/>Audio Features<br/>eGeMAPSv02]
+        W2V[extractors/wav2vec_extractor.py<br/>Deep Learning<br/>Optional]
+        WSP[extractors/whisper_extractor.py<br/>Transcription<br/>Default]
+        MEL[extractors/mel_spectrogram.py<br/>Visualization<br/>Optional]
+        SYNC[extractors/feature_synchronizer.py<br/>Multimodal Sync<br/>Default]
     end
     
     subgraph Storage[Data Storage Layer]
@@ -203,12 +205,14 @@ graph TB
     Extract --> W2V
     Extract --> WSP
     Extract --> MEL
-    
+    Extract --> SYNC
+
     OF --> Feat
     OS --> Feat
     W2V --> Feat
     WSP --> Feat
     MEL --> Feat
+    SYNC --> Feat
     
     style Phase1 fill:#e8f4f8,stroke:#3498db,stroke-width:2px
     style Phase2 fill:#fef5e7,stroke:#f39c12,stroke-width:2px
@@ -217,16 +221,18 @@ graph TB
     style Extract fill:#e74c3c,stroke:#c0392b,stroke-width:2px,color:#fff
     style OF fill:#27ae60,stroke:#229954,stroke-width:2px,color:#fff
     style OS fill:#27ae60,stroke:#229954,stroke-width:2px,color:#fff
+    style SYNC fill:#9b59b6,stroke:#8e44ad,stroke-width:2px,color:#fff
 ```
 
 ### Design Principles
 
 1. **Separation of Concerns**: Data collection and feature extraction are independent
 2. **Parallel Processing**: Multi-core video processing for efficiency
-3. **Modular Extractors**: Each feature type has its own extractor
+3. **Modular Extractors**: Each feature type has its own extractor in `extractors/`
 4. **Optional Components**: Enable/disable extractors based on needs
 5. **Flexible Configuration**: Command-line arguments and config files
 6. **Resumable Processing**: Automatically detects and skips completed participants
+7. **Feature Synchronization**: VAD-based utterance detection for multimodal alignment
 
 ---
 
@@ -241,12 +247,13 @@ graph TB
 
 **Feature Extraction:**
 - **Facial**: 35 Action Units, head pose, gaze direction (OpenFace)
-- **Acoustic**: 88 low-level descriptors + functionals (OpenSmile eGeMAPSv02)
+- **Acoustic**: 88 low-level descriptors + functionals (OpenSmile eGeMAPSv02 + MFCC)
 - **Deep Learning**: Wav2Vec2 embeddings (6,144 dimensions) - Optional
-- **Transcription**: Whisper-based Spanish transcription - Optional
+- **Transcription**: Whisper-based Spanish transcription - Enabled by default
 - **Visualization**: Mel spectrogram generation - Optional
+- **Synchronization**: VAD-based multimodal feature alignment - Enabled by default
 - **Processing**: Parallel video processing with ProcessPoolExecutor
-- **Batch Support**: Process multiple participants automatically
+- **Batch Support**: Process multiple participants automatically (3+ recordings = complete)
 
 ---
 
@@ -282,7 +289,7 @@ python extract_features.py --openface "path/to/OpenFace/FeatureExtraction.exe"
 
 **Python Packages:**
 ```bash
-# Core dependencies
+# Core dependencies (requirements.txt)
 pygame>=2.5.0
 opencv-python>=4.8.0
 pyaudio>=0.2.13
@@ -290,20 +297,20 @@ pandas>=2.0.0
 numpy>=1.24.0
 openpyxl>=3.1.0
 
-# Feature extraction
+# Feature extraction (install separately)
 opensmile>=2.5.0
 librosa>=0.10.0
 matplotlib>=3.7.0
 torch>=2.0.0
 transformers>=4.30.0
-whisper>=1.0.0  # optional
+openai-whisper>=20231117  # for transcription
 ```
 
 **Optional:**
 - GPU for Wav2Vec2 embeddings
 - Multi-core CPU for parallel processing
 
-See `requirements.txt` for specific versions.
+See `requirements.txt` for core dependencies. Feature extraction packages must be installed separately.
 
 ---
 
@@ -380,10 +387,14 @@ multimodal_instrument/
 ├── requirements.txt              # Python dependencies
 │
 ├── extract_features.py           # Feature extraction pipeline (PARALLEL)
-├── openface_parallel.py          # OpenFace parallel wrapper
-├── opensmile_extractor.py        # OpenSmile feature extractor
-├── whisper_extractor.py          # Whisper transcription extractor
-├── mel_spectrogram.py            # Mel spectrogram visualizer
+├── extractors/                   # Feature extraction modules
+│   ├── __init__.py
+│   ├── openface_parallel.py      # OpenFace parallel wrapper
+│   ├── opensmile_extractor.py    # OpenSmile feature extractor
+│   ├── wav2vec_extractor.py      # Wav2Vec2 embeddings extractor
+│   ├── whisper_extractor.py      # Whisper transcription extractor
+│   ├── mel_spectrogram.py        # Mel spectrogram visualizer
+│   └── feature_synchronizer.py   # Feature synchronization with VAD
 │
 ├── assets/                       # Multimedia resources (user-provided)
 │   ├── Ana/
@@ -402,11 +413,11 @@ multimodal_instrument/
         ├── video/
         │   └── video_Q01.avi - video_Q04.avi
         ├── features/             # Created by extract_features.py
-        │   ├── openface/         # Facial AUs, pose, gaze
-        │   ├── opensmile/        # Acoustic features
-        │   ├── wav2vec/          # Deep learning (optional)
-        │   ├── whisper/          # Transcriptions (optional)
-        │   └── mel_spectrogram/  # Visualizations (optional)
+        │   ├── video/            # OpenFace: Facial AUs, pose, gaze
+        │   ├── audio/            # OpenSmile: eGeMAPS + MFCC + Mel spectrograms
+        │   ├── transcription/    # Whisper: Transcriptions (enabled by default)
+        │   ├── synchronized/     # Feature Synchronizer: Aligned multimodal data
+        │   └── extraction_log.txt
         └── datos_experimento_*.xlsx
 ```
 
@@ -445,8 +456,11 @@ python extract_features.py --openface "C:\path\to\FeatureExtraction.exe"
 # Single participant
 python extract_features.py --participant UTB_001_20250101_120000
 
-# With optional extractors
-python extract_features.py --use-wav2vec --use-whisper --use-mel-spectrogram
+# With optional extractors (Whisper enabled by default)
+python extract_features.py --use-wav2vec --use-mel-spectrogram
+
+# Disable Whisper transcription
+python extract_features.py --no-whisper
 
 # Parallel processing (4 workers)
 python extract_features.py --max-workers 4
@@ -460,9 +474,16 @@ python extract_features.py --max-workers 4
 | `--participant` | Process single participant | All pending |
 | `--max-workers` | Parallel workers | Auto (CPU-1) |
 | `--use-wav2vec` | Enable deep learning embeddings | False |
-| `--use-whisper` | Enable transcription | False |
-| `--whisper-model` | Model size (tiny/small/medium/large) | small |
+| `--no-whisper` | Disable transcription | Enabled |
+| `--whisper-model` | Model size (tiny/base/small/medium/large-v3) | small |
+| `--no-whisper-timestamps` | Disable timestamps in transcriptions | Enabled |
 | `--use-mel-spectrogram` | Enable visualizations | False |
+| `--no-subsampling` | Disable video subsampling | Enabled |
+| `--target-fps` | Target FPS for subsampling | 10 |
+| `--no-sync` | Disable feature synchronization | Enabled |
+| `--vad-threshold` | VAD energy threshold | 0.02 |
+| `--vad-min-duration` | Min utterance duration (seconds) | 0.5 |
+| `--vad-min-silence` | Min silence between utterances (seconds) | 0.3 |
 
 ---
 
@@ -477,11 +498,11 @@ data/UTB_001_20250101_120000/
 ├── video/
 │   └── video_Q01-Q04.avi
 ├── features/                  # Extracted features
-│   ├── openface/              # Facial features (35 AUs, pose, gaze)
-│   ├── opensmile/             # Acoustic features (~2000 features)
-│   ├── wav2vec/               # Deep learning (optional)
-│   ├── whisper/               # Transcriptions (optional)
-│   └── mel_spectrogram/       # Visualizations (optional)
+│   ├── video/                 # Facial features from OpenFace (35 AUs, pose, gaze)
+│   ├── audio/                 # Acoustic features from OpenSmile + Mel spectrograms
+│   ├── transcription/         # Whisper transcriptions (enabled by default)
+│   ├── synchronized/          # Synchronized features with utterance boundaries
+│   └── extraction_log.txt     # Processing log
 └── datos_experimento_*.xlsx   # 5-sheet Excel report
 ```
 
@@ -497,13 +518,14 @@ data/UTB_001_20250101_120000/
 
 ### Feature Files
 
-| Extractor | Output | Description |
-|-----------|--------|-------------|
-| **OpenFace** | CSV | 35 facial AUs, head pose, gaze (~700 features/frame) |
-| **OpenSmile** | CSV | 88 acoustic features + functionals (~2000 total) |
-| **Wav2Vec2** | NPY | Frame-level (T, 1024) + aggregated (6144) embeddings |
-| **Whisper** | TXT/JSON | Spanish transcription with optional timestamps |
-| **Mel Spectrogram** | PNG | Audio visualization (128 mel bands, 80-8000 Hz) |
+| Extractor | Output Location | Files | Description |
+|-----------|-----------------|-------|-------------|
+| **OpenFace** | `features/video/` | `video_Q0X.csv` | 35 facial AUs, head pose, gaze (~700 features/frame) |
+| **OpenSmile** | `features/audio/` | `audio_Q0X_egemaps.csv`, `audio_Q0X_mfcc_*.csv` | eGeMAPS + MFCC features |
+| **Wav2Vec2** | `features/audio/` | `audio_Q0X_wav2vec_*.npy` | Frame-level + aggregated embeddings (optional) |
+| **Whisper** | `features/transcription/` | `audio_Q0X_transcription.txt/.json` | Spanish transcription with timestamps |
+| **Mel Spectrogram** | `features/audio/` | `audio_Q0X_mel_spectrogram.png` | Audio visualization (optional) |
+| **Synchronizer** | `features/synchronized/` | Excel files | Aligned features with VAD-based utterance detection |
 
 ---
 
@@ -569,7 +591,7 @@ Extracts transformer-based embeddings using multilingual model.
 
 **Enable:** `--use-wav2vec`
 
-### 4. Whisper (Optional) - Transcription
+### 4. Whisper (Enabled by Default) - Transcription
 
 Transcribes Spanish audio to text.
 
@@ -577,9 +599,11 @@ Transcribes Spanish audio to text.
 
 **Output:**
 - TXT: Plain transcription
-- JSON: With word-level timestamps (if `--whisper-timestamps`)
+- JSON: With word-level timestamps (enabled by default)
 
-**Enable:** `--use-whisper --whisper-model small`
+**Disable:** `--no-whisper`
+**Change model:** `--whisper-model medium`
+**Disable timestamps:** `--no-whisper-timestamps`
 
 ### 5. Mel Spectrogram (Optional) - Visualization
 
@@ -590,6 +614,26 @@ Generates visual audio representations.
 **Parameters:** 16kHz, 128 mel bands, 80-8000 Hz range
 
 **Enable:** `--use-mel-spectrogram`
+
+### 6. Feature Synchronizer (Enabled by Default) - Multimodal Alignment
+
+Synchronizes features from different modalities at the utterance level using VAD (Voice Activity Detection).
+
+**Output:** Excel files with multiple sheets:
+- **Metadata**: Utterance info (ID, start, end, duration, transcription)
+- **Video**: Facial action units and head pose (from OpenFace)
+- **Audio_eGeMAPS**: Prosodic and acoustic features
+- **Audio_MFCC**: MFCC coefficients
+- **Texto**: Text embeddings (from BETO)
+- **Wav2Vec2**: Deep learning embeddings (if available)
+- **Summary**: Overview statistics
+
+**VAD Parameters:**
+- `--vad-threshold`: Energy threshold for speech detection (default: 0.02)
+- `--vad-min-duration`: Minimum utterance duration in seconds (default: 0.5)
+- `--vad-min-silence`: Minimum silence between utterances (default: 0.3)
+
+**Disable:** `--no-sync`
 
 ---
 
