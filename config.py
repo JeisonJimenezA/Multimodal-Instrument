@@ -91,7 +91,9 @@ class Typography:
     BODY_SMALL = int(base_size * 0.55)
     CAPTION = int(base_size * 0.45)
 
-BASE_DIR = r'C:\IA\multimodal_instrument\assets'
+# CAMBIO IMPORTANTE: Usar ruta relativa en lugar de ruta absoluta
+# Esta línea obtiene el directorio donde está config.py y construye la ruta a assets
+BASE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
 
 class Assets:
     """
