@@ -810,19 +810,21 @@ class InterviewScreen(BaseScreen):
                 sys.exit()
             
             if event.type == MOUSEBUTTONDOWN:
-                if self.state == 'preparation' and self.replay_button.check_click(event.pos):
-                    if self.video_player:
-                        self.video_player.restart()
+                if self.state == 'preparation':
+                    if self.replay_button.check_click(event.pos):
+                        if self.video_player:
+                            self.video_player.restart()
+                    
+                    elif self.record_button.check_click(event.pos):
+                        self.start_recording()
+                    
+                    # Manejo del botón Omitir (solo pregunta 4)
+                    elif self.skip_button and self.skip_button.check_click(event.pos):
+                        self.skip_question()
                 
-                if self.state == 'preparation' and self.record_button.check_click(event.pos):
-                    self.start_recording()
-                
-                # Manejo del botón Omitir (solo pregunta 4)
-                if self.state == 'preparation' and self.skip_button and self.skip_button.check_click(event.pos):
-                    self.skip_question()
-                
-                elif self.state == 'recording' and self.stop_button.check_click(event.pos):
-                    self.stop_recording()
+                elif self.state == 'recording':
+                    if self.stop_button.check_click(event.pos):
+                        self.stop_recording()
     
     def start_recording(self):
         """Inicia la grabación"""
