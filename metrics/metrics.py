@@ -522,24 +522,38 @@ class MultimodalMetricsCalculator:
     
     def calculate_temporal_deviation(self,
                                     sync_excel: str,
-                                    openface_csv: str) -> Optional[float]:
+                                    openface_csv: str) -> Optional[Dict]:
         """
-        Calculate temporal alignment deviation between audio and video in ms.
+        Calculate temporal deviation between audio and video alignment (CORRECTED VERSION).
         
-        Method (Rigorous - Option B):
-        1. Load Whisper timestamps from synchronized Excel metadata
-        2. Load OpenFace frame timestamps from video CSV
-        3. For each utterance:
-           - Find video frames within utterance time range
-           - Calculate deviation between expected and actual frame times
-        4. Return mean deviation across all utterances
+        IMPROVEMENTS vs original method:
+        1. Uses MIDPOINT of each utterance (more robust than edges)
+        2. Finds CLOSEST video frame (not first/last within range)
+        3. Calculates SIGNED offset (positive = video ahead, negative = video behind)
+        4. Reports both mean and SD of offset
+        5. Compares SD against theoretical quantization error
+        
+        Method:
+        1. Load Whisper timestamps (audio) and OpenFace timestamps (video)
+        2. For each utterance, calculate midpoint time
+        3. Find closest video frame to audio midpoint
+        4. Calculate signed temporal offset
+        5. Compute statistics and quality assessment
         
         Args:
-            sync_excel: Path to synchronized features Excel
-            openface_csv: Path to OpenFace output CSV
+            sync_excel: Path to synchronized features Excel (contains metadata sheet)
+            openface_csv: Path to OpenFace output CSV (contains timestamp column)
             
         Returns:
-            Mean temporal deviation in ms, or None if calculation fails
+            Dictionary with synchronization metrics:
+            - mean_deviation_ms: Mean offset (positive = video ahead)
+            - std_deviation_ms: Standard deviation of offset
+            - abs_mean_deviation_ms: Mean of |offset|
+            - quantization_error_ms: Theoretical quantization error
+            - sync_quality: "excellent", "good", "acceptable", or "problematic"
+            - n_utterances: Number of utterances analyzed
+            
+            Or None if calculation fails
         """
         try:
             # Load metadata with Whisper timestamps
@@ -547,53 +561,73 @@ class MultimodalMetricsCalculator:
             
             # Load OpenFace timestamps
             df_video = pd.read_csv(openface_csv)
-            
-            # Strip whitespace from column names
             df_video.columns = df_video.columns.str.strip()
             
             if 'timestamp' not in df_video.columns:
                 print("[WARNING] OpenFace CSV missing 'timestamp' column")
                 return None
             
-            deviations = []
+            # Calculate theoretical quantization error (half frame duration)
+            frame_duration_ms = 1000.0 / self.video_fps
+            quantization_error_ms = frame_duration_ms / 2  # ±16.67 ms for 30fps
+            
+            offsets_ms = []
             
             for idx, row in df_metadata.iterrows():
                 audio_start = row['start_time']
                 audio_end = row['end_time']
                 
-                # Find video frames within this utterance
-                video_frames = df_video[
-                    (df_video['timestamp'] >= audio_start) & 
-                    (df_video['timestamp'] <= audio_end)
-                ]
+                # Use MIDPOINT of utterance (more robust than edges)
+                audio_midpoint = (audio_start + audio_end) / 2
                 
-                if len(video_frames) == 0:
-                    continue
+                # Find CLOSEST video frame to audio midpoint
+                time_differences = np.abs(df_video['timestamp'] - audio_midpoint)
+                closest_frame_idx = time_differences.idxmin()
+                closest_frame_time = df_video.loc[closest_frame_idx, 'timestamp']
                 
-                # Calculate deviation at utterance boundaries
-                # Start deviation: difference between first video frame and audio start
-                first_frame_time = video_frames['timestamp'].iloc[0]
-                start_deviation = abs(first_frame_time - audio_start) * 1000  # Convert to ms
+                # Calculate SIGNED offset (positive = video ahead, negative = video behind)
+                offset_seconds = closest_frame_time - audio_midpoint
+                offset_ms = offset_seconds * 1000
                 
-                # End deviation: difference between last video frame and audio end
-                last_frame_time = video_frames['timestamp'].iloc[-1]
-                end_deviation = abs(last_frame_time - audio_end) * 1000  # Convert to ms
-                
-                # Average deviation for this utterance
-                avg_deviation = (start_deviation + end_deviation) / 2
-                deviations.append(avg_deviation)
+                offsets_ms.append(offset_ms)
             
-            if not deviations:
+            if not offsets_ms:
+                print("[WARNING] No utterances found for temporal deviation calculation")
                 return None
             
-            # Mean deviation across all utterances
-            mean_deviation = np.mean(deviations)
+            offsets_array = np.array(offsets_ms)
             
-            return float(mean_deviation)
+            # Calculate statistics
+            mean_offset = np.mean(offsets_array)
+            std_offset = np.std(offsets_array, ddof=1)  # Sample SD
+            abs_mean_offset = np.mean(np.abs(offsets_array))
+            
+            # Determine synchronization quality
+            # SD should be close to quantization error if sync is good
+            if std_offset <= quantization_error_ms * 1.5:
+                sync_quality = "excellent"
+            elif std_offset <= quantization_error_ms * 2.5:
+                sync_quality = "good"
+            elif std_offset <= 50:
+                sync_quality = "acceptable"
+            else:
+                sync_quality = "problematic"
+            
+            results = {
+                'mean_deviation_ms': round(float(mean_offset), 2),
+                'std_deviation_ms': round(float(std_offset), 2),
+                'abs_mean_deviation_ms': round(float(abs_mean_offset), 2),
+                'quantization_error_ms': round(quantization_error_ms, 2),
+                'sync_quality': sync_quality,
+                'n_utterances': len(offsets_ms)
+            }
+            
+            return results
             
         except Exception as e:
             print(f"[ERROR] Temporal deviation calculation failed: {e}")
             return None
+
     
     def calculate_sync_metrics(self,
                               whisper_json: str,
@@ -608,12 +642,29 @@ class MultimodalMetricsCalculator:
             openface_csv: Path to OpenFace output CSV
             
         Returns:
-            Dictionary with utterance retention, missing data rates, and temporal deviation
+            Dictionary with utterance retention, missing data rates, and temporal deviation metrics
         """
+        # Calculate utterance retention
         metrics = {
-            'utterance_retention_pct': self.calculate_utterance_retention(whisper_json, sync_excel),
-            'temporal_deviation_ms': self.calculate_temporal_deviation(sync_excel, openface_csv)
+            'utterance_retention_pct': self.calculate_utterance_retention(whisper_json, sync_excel)
         }
+        
+        # Calculate temporal deviation (returns dict)
+        temporal_results = self.calculate_temporal_deviation(sync_excel, openface_csv)
+        
+        if temporal_results:
+            # Add all temporal deviation metrics
+            metrics['temporal_deviation_ms'] = temporal_results['abs_mean_deviation_ms']
+            metrics['temporal_mean_offset_ms'] = temporal_results['mean_deviation_ms']
+            metrics['temporal_std_deviation_ms'] = temporal_results['std_deviation_ms']
+            metrics['temporal_sync_quality'] = temporal_results['sync_quality']
+            metrics['temporal_n_utterances'] = temporal_results['n_utterances']
+        else:
+            metrics['temporal_deviation_ms'] = None
+            metrics['temporal_mean_offset_ms'] = None
+            metrics['temporal_std_deviation_ms'] = None
+            metrics['temporal_sync_quality'] = None
+            metrics['temporal_n_utterances'] = None
         
         # Add missing data rates by modality
         missing_data = self.calculate_missing_data_by_modality(sync_excel)

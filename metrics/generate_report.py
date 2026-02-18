@@ -72,13 +72,34 @@ def aggregate_by_participant(df: pd.DataFrame) -> pd.DataFrame:
     Returns:
         DataFrame with participant-level aggregates
     """
-    # Group by participant
+    # Identify columns to aggregate
     metric_cols = [col for col in df.columns if col not in ['participant', 'recording']]
     
-    agg_dict = {col: 'mean' for col in metric_cols}
+    # Separate numeric and categorical columns
+    numeric_cols = df[metric_cols].select_dtypes(include=['number']).columns.tolist()
+    categorical_cols = df[metric_cols].select_dtypes(include=['object', 'category']).columns.tolist()
+    
+    # Create aggregation dictionary
+    agg_dict = {}
+    
+    # Numeric columns: calculate mean
+    for col in numeric_cols:
+        agg_dict[col] = 'mean'
+    
+    # Categorical columns: use mode (most common value)
+    for col in categorical_cols:
+        agg_dict[col] = pd.Series.mode
+    
+    # Group and aggregate
     df_agg = df.groupby('participant').agg(agg_dict).reset_index()
     
+    # Handle mode results (mode returns a Series, we want the first value)
+    for col in categorical_cols:
+        df_agg[col] = df_agg[col].apply(lambda x: x[0] if len(x) > 0 else None)
+    
     return df_agg
+
+
 
 
 def aggregate_by_recording(df: pd.DataFrame) -> pd.DataFrame:
@@ -91,11 +112,30 @@ def aggregate_by_recording(df: pd.DataFrame) -> pd.DataFrame:
     Returns:
         DataFrame with recording-level aggregates
     """
-    # Group by recording
+    # Identify columns to aggregate
     metric_cols = [col for col in df.columns if col not in ['participant', 'recording']]
     
-    agg_dict = {col: 'mean' for col in metric_cols}
+    # Separate numeric and categorical columns
+    numeric_cols = df[metric_cols].select_dtypes(include=['number']).columns.tolist()
+    categorical_cols = df[metric_cols].select_dtypes(include=['object', 'category']).columns.tolist()
+    
+    # Create aggregation dictionary
+    agg_dict = {}
+    
+    # Numeric columns: calculate mean
+    for col in numeric_cols:
+        agg_dict[col] = 'mean'
+    
+    # Categorical columns: use mode (most common value)
+    for col in categorical_cols:
+        agg_dict[col] = pd.Series.mode
+    
+    # Group and aggregate
     df_agg = df.groupby('recording').agg(agg_dict).reset_index()
+    
+    # Handle mode results (mode returns a Series, we want the first value)
+    for col in categorical_cols:
+        df_agg[col] = df_agg[col].apply(lambda x: x[0] if len(x) > 0 else None)
     
     return df_agg
 
