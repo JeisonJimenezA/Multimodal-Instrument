@@ -401,6 +401,12 @@ class InfoScreen(BaseScreen):
                 elif video_type == 'formularios':
                     video_path = Assets.CHARACTERS[selected_character]['formularios_video']
                     audio_path = Assets.CHARACTERS[selected_character]['formularios_audio']
+                elif video_type == 'intro_cuestionarios':
+                    video_path = Assets.CHARACTERS[selected_character]['intro_cuestionarios_video']
+                    audio_path = Assets.CHARACTERS[selected_character]['intro_cuestionarios_audio']
+                elif video_type == 'intro_entrevista':
+                    video_path = Assets.CHARACTERS[selected_character]['intro_entrevista_video']
+                    audio_path = Assets.CHARACTERS[selected_character]['intro_entrevista_audio']
                 elif video_type == 'question' and video_key:
                     video_path = Assets.CHARACTERS[selected_character]['videos'][video_key]
                     audio_path = Assets.CHARACTERS[selected_character]['audios'][video_key]

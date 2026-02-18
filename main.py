@@ -4,21 +4,24 @@ Emotional Well-being Assessment System.
 This module serves as the main entry point for the application. It orchestrates the flow
 of the experiment, managing different screens and data collection phases.
 
-The application follows a sequential flow:
+The application follows a sequential flow with counterbalancing:
 1. Demographic data collection
 2. Character selection
-3. Video interview with selected character
-4. Standardized questionnaires (PHQ-9 and GAD-7)
-5. Data storage and experiment completion
+3. Random assignment to experimental order (A or B)
+   - Order A: Video interview → PHQ-9 → GAD-7
+   - Order B: PHQ-9 → GAD-7 → Video interview
+4. Data storage and experiment completion
 
 The system uses Pygame for the graphical interface and implements a screen-based
 navigation system where each screen handles its own state and logic.
 
 Author: Jeison Jimenez
 Date: October 2025
+Modified: Added counterbalancing support
 """
 import pygame
 import sys
+import random
 from datetime import datetime
 
 # Import application modules
@@ -28,18 +31,19 @@ from data_manager import DataManager, get_next_participant_id
 
 def main():
     """
-    Main function that orchestrates the experiment flow.
+    Main function that orchestrates the experiment flow with counterbalancing.
     
     This function manages the complete lifecycle of the experiment:
     - Initializes the display and UI components
     - Collects demographic information
     - Handles character selection
-    - Conducts video interviews
-    - Administers psychological questionnaires
+    - Randomly assigns experimental order (A or B)
+    - Conducts video interviews and psychological questionnaires in assigned order
     - Saves collected data
     
-    The function implements a linear progression through different screens,
-    where each screen represents a specific phase of the experiment.
+    The function implements counterbalancing to eliminate order effects:
+    - Order A (50%): Interview → PHQ-9 → GAD-7
+    - Order B (50%): PHQ-9 → GAD-7 → Interview
     
     Returns:
         None. The function exits the application upon completion.
@@ -55,26 +59,31 @@ def main():
     demo_screen = DemographicScreen(SCREEN)
     demo_info = demo_screen.run()
     
-    # FASE 2: SELECCION DE PERSONAJE
+    # PHASE 2: Character Selection
     char_screen = CharacterScreen(SCREEN)
     selected_character = char_screen.run()
     
-    # Verificar que se selecciono un personaje
+    # Verify character selection
     if selected_character is None:
-        print("ERROR: No se selecciono ningun personaje")
+        print("ERROR: No se seleccionó ningún personaje")
         pygame.quit()
         sys.exit(1)
     
     print(f"Personaje seleccionado: {selected_character}")
     
-    # FASE 3: INICIALIZAR DATA MANAGER
+    # PHASE 3: Random Assignment to Experimental Order
+    experimental_order = random.choice(['A', 'B'])
+    print(f"Orden experimental asignado: {experimental_order}")
+    
+    # PHASE 4: Initialize Data Manager
     participant_id = get_next_participant_id()
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    data_manager = DataManager(participant_id, timestamp, demo_info, selected_character)
+    data_manager = DataManager(participant_id, timestamp, demo_info, selected_character, experimental_order)
     
-    # FASE 4: BIENVENIDA
+    # PHASE 5: Welcome Screen
     welcome_text = (f"ID del Participante: {participant_id}\n\n"
-                   f"Personaje: {selected_character}\n\n\n"
+                   f"Personaje: {selected_character}\n\n"
+                   f"Orden: {'Entrevista → Cuestionarios' if experimental_order == 'A' else 'Cuestionarios → Entrevista'}\n\n\n"
                    f"En este estudio exploraremos aspectos de tu bienestar emocional "
                    f"a través de una entrevista y formularios estandarizados.")
     
@@ -88,10 +97,53 @@ def main():
     )
     welcome_screen.run()
     
-    # FASE 5: PARTE 1 - ENTREVISTA
-    interview_intro_text = (f"En esta sección responderas {len(Questionnaires.INTERVIEW_QUESTIONS)} "
-                           f"preguntas sobre tu bienestar emocional.\n {selected_character} te "
-                           f"acompañara durante el desarrollo de la entrevista.")
+    # PHASE 6: Execute Experimental Protocol Based on Assigned Order
+    if experimental_order == 'A':
+        # ORDER A: Interview → Questionnaires
+        run_interview_first(data_manager, selected_character)
+    else:
+        # ORDER B: Questionnaires → Interview
+        run_questionnaires_first(data_manager, selected_character)
+    
+    # PHASE 7: Save Data and Finish
+    phq9_score = sum([item['Valor_Respuesta'] for item in data_manager.phq9_data])
+    gad7_score = sum([item['Valor_Respuesta'] for item in data_manager.gad7_data])
+    data_manager.add_scores(phq9_score, gad7_score)
+    save_success = data_manager.save_to_excel()
+    
+    final_message = (f"{'Datos guardados exitosamente' if save_success else 'Error al guardar datos'}\n\n"
+                    f"ID: {participant_id}\n"
+                    f"Orden: {experimental_order}\n\n"
+                    f"Gracias por tu participación en este estudio.")
+    
+    completion_screen = InfoScreen(
+        SCREEN,
+        "¡Estudio Completado!",
+        "Gracias por tu participación",
+        final_message,
+        "FINALIZAR",
+        progress=1.0,
+        selected_character=selected_character
+    )
+    completion_screen.run()
+    
+    # Exit cleanly
+    pygame.quit()
+    sys.exit()
+
+
+def run_interview_first(data_manager, selected_character):
+    """
+    Execute experimental protocol: Interview → PHQ-9 → GAD-7 (Order A).
+    
+    Args:
+        data_manager (DataManager): Data manager instance for storing responses
+        selected_character (str): Name of selected virtual interviewer
+    """
+    # PART 1: Interview Introduction
+    interview_intro_text = (f"En esta sección responderás {len(Questionnaires.INTERVIEW_QUESTIONS)} "
+                           f"preguntas sobre tu bienestar emocional.\n{selected_character} te "
+                           f"acompañará durante el desarrollo de la entrevista.")
     
     interview_intro = InfoScreen(
         SCREEN,
@@ -100,12 +152,12 @@ def main():
         interview_intro_text,
         "CONTINUAR",
         show_video=True,
-        video_type='intro',
+        video_type='intro',  # Uses intro.mp4
         selected_character=selected_character
     )
     interview_intro.run()
     
-    # Ejecutar cada pregunta de la entrevista
+    # Execute interview questions
     for i, question in enumerate(Questionnaires.INTERVIEW_QUESTIONS, 1):
         print(f"Iniciando pregunta {i} con personaje: {selected_character}")
         interview_screen = InterviewScreen(
@@ -117,25 +169,91 @@ def main():
         )
         interview_screen.run()
     
-    # FASE 6: PARTE 2 - CUESTIONARIOS
+    # PART 2: Questionnaires
     questionnaire_intro = InfoScreen(
         SCREEN,
         "Parte 2: Formularios",
         "PHQ-9 y GAD-7",
-        "\n A continuación, completarás dos formularios estandarizados que nos ayudarán a comprender mejor como te has sentido durante las últimas dos semanas.",
+        "\nA continuación, completarás dos formularios estandarizados que nos ayudarán a comprender mejor cómo te has sentido durante las últimas dos semanas.",
         "COMENZAR",
         show_video=True,
-        video_type='formularios',
+        video_type='formularios',  # Uses formularios.mp4
         selected_character=selected_character
     )
     questionnaire_intro.run()
     
+    # Execute questionnaires
+    execute_questionnaires(data_manager, selected_character)
+
+
+def run_questionnaires_first(data_manager, selected_character):
+    """
+    Execute experimental protocol: PHQ-9 → GAD-7 → Interview (Order B).
+    
+    Args:
+        data_manager (DataManager): Data manager instance for storing responses
+        selected_character (str): Name of selected virtual interviewer
+    """
+    # PART 1: Questionnaires Introduction
+    questionnaire_intro = InfoScreen(
+        SCREEN,
+        "Parte 1: Formularios",
+        "PHQ-9 y GAD-7",
+        "\nA continuación, completarás dos formularios estandarizados que nos ayudarán a comprender mejor cómo te has sentido durante las últimas dos semanas.",
+        "COMENZAR",
+        show_video=True,
+        video_type='intro_cuestionarios',  # Uses intro_cuestionarios.mp4 (NEW)
+        selected_character=selected_character
+    )
+    questionnaire_intro.run()
+    
+    # Execute questionnaires
+    execute_questionnaires(data_manager, selected_character)
+    
+    # PART 2: Interview
+    interview_intro_text = (f"En esta sección responderás {len(Questionnaires.INTERVIEW_QUESTIONS)} "
+                           f"preguntas sobre tu bienestar emocional.\n{selected_character} te "
+                           f"acompañará durante el desarrollo de la entrevista.")
+    
+    interview_intro = InfoScreen(
+        SCREEN,
+        "Parte 2: Entrevista Personal",
+        "Respuestas en audio y video",
+        interview_intro_text,
+        "CONTINUAR",
+        show_video=True,
+        video_type='intro_entrevista',  # Uses intro_entrevista.mp4 (NEW)
+        selected_character=selected_character
+    )
+    interview_intro.run()
+    
+    # Execute interview questions
+    for i, question in enumerate(Questionnaires.INTERVIEW_QUESTIONS, 1):
+        print(f"Iniciando pregunta {i} con personaje: {selected_character}")
+        interview_screen = InterviewScreen(
+            SCREEN, 
+            i, 
+            question, 
+            data_manager, 
+            selected_character
+        )
+        interview_screen.run()
+
+
+def execute_questionnaires(data_manager, selected_character):
+    """
+    Execute PHQ-9 and GAD-7 questionnaires (common to both orders).
+    
+    Args:
+        data_manager (DataManager): Data manager instance for storing responses
+        selected_character (str): Name of selected virtual interviewer
+    """
     # PHQ-9
     phq9_intro = InfoScreen(
         SCREEN,
         "PHQ-9",
         "",
-        "\n Durante las ultimas 2 semanas, que tan seguido ha tenido molestias debido a los siguientes problemas?",
+        "\nDurante las últimas 2 semanas, ¿qué tan seguido ha tenido molestias debido a los siguientes problemas?",
         "COMENZAR",
         selected_character=selected_character
     )
@@ -149,15 +267,14 @@ def main():
         data_manager,
         "PHQ9"
     )
-    phq9_responses = phq9_screen.run()
-    phq9_score = sum(phq9_responses)
+    phq9_screen.run()
     
-    # Transicion entre cuestionarios
+    # Transition between questionnaires
     transition = InfoScreen(
         SCREEN,
         "Primer formulario completado",
         "Continuando con la sesión",
-        "Perfecto! Has completado el PHQ-9. Ahora continuaremos con el GAD-7.",
+        "¡Perfecto! Has completado el PHQ-9. Ahora continuaremos con el GAD-7.",
         "CONTINUAR",
         selected_character=selected_character
     )
@@ -168,7 +285,7 @@ def main():
         SCREEN,
         "GAD-7",
         "",
-        "\n Durante las ultimas 2 semanas, que tan seguido ha tenido molestias debido a los siguientes problemas?",
+        "\nDurante las últimas 2 semanas, ¿qué tan seguido ha tenido molestias debido a los siguientes problemas?",
         "COMENZAR",
         selected_character=selected_character
     )
@@ -182,31 +299,7 @@ def main():
         data_manager,
         "GAD7"
     )
-    gad7_responses = gad7_screen.run()
-    gad7_score = sum(gad7_responses)
-    
-    # FASE 7: GUARDAR DATOS Y FINALIZAR
-    data_manager.add_scores(phq9_score, gad7_score)
-    save_success = data_manager.save_to_excel()
-    
-    final_message = (f"{'Datos guardados exitosamente' if save_success else 'Error al guardar datos'}\n\n"
-                    f"ID: {participant_id}\n\n"
-                    f"Gracias por tu participación en este estudio.")
-    
-    completion_screen = InfoScreen(
-        SCREEN,
-        "Estudio Completado!",
-        "Gracias por tu participación",
-        final_message,
-        "FINALIZAR",
-        progress=1.0,
-        selected_character=selected_character
-    )
-    completion_screen.run()
-    
-    # Salir limpiamente
-    pygame.quit()
-    sys.exit()
+    gad7_screen.run()
 
 
 if __name__ == "__main__":

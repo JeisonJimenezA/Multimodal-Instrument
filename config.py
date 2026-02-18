@@ -108,29 +108,47 @@ class Assets:
     Attributes:
         CHARACTERS (dict): A nested dictionary containing all character-related assets:
             - 'image': Path to character's profile image
-            - 'intro_video': Path to character's introduction video
-            - 'intro_audio': Path to character's introduction audio
-            - 'formularios_video': Path to character's questionnaires video
-            - 'formularios_audio': Path to character's questionnaires audio
+            - 'intro_video': Path to character's introduction video (Orden A)
+            - 'intro_audio': Path to character's introduction audio (Orden A)
+            - 'intro_cuestionarios_video': Path to intro for questionnaires first (Orden B)
+            - 'intro_cuestionarios_audio': Path to intro audio for questionnaires (Orden B)
+            - 'intro_entrevista_video': Path to transition to interview (Orden B)
+            - 'intro_entrevista_audio': Path to transition audio to interview (Orden B)
+            - 'formularios_video': Path to character's questionnaires transition (Orden A)
+            - 'formularios_audio': Path to character's questionnaires audio (Orden A)
             - 'videos': Dictionary of paths to question videos
             - 'audios': Dictionary of paths to question audio files
     """
     CHARACTERS = {
         'Ana': {
             'image': os.path.join(BASE_DIR, 'Ana', 'Ana.jpg'),
+            # Orden A: Entrevista → Cuestionarios
             'intro_video': os.path.join(BASE_DIR, 'Ana', 'intro.mp4'),
             'intro_audio': os.path.join(BASE_DIR, 'Ana', 'intro_audio.wav'),
             'formularios_video': os.path.join(BASE_DIR, 'Ana', 'formularios.mp4'),
             'formularios_audio': os.path.join(BASE_DIR, 'Ana', 'formularios_audio.wav'),
+            # Orden B: Cuestionarios → Entrevista
+            'intro_cuestionarios_video': os.path.join(BASE_DIR, 'Ana', 'intro_cuestionarios.mp4'),
+            'intro_cuestionarios_audio': os.path.join(BASE_DIR, 'Ana', 'intro_cuestionarios_audio.wav'),
+            'intro_entrevista_video': os.path.join(BASE_DIR, 'Ana', 'intro_entrevista.mp4'),
+            'intro_entrevista_audio': os.path.join(BASE_DIR, 'Ana', 'intro_entrevista_audio.wav'),
+            # Preguntas de entrevista (comunes a ambos órdenes)
             'videos': {f'q{i}': os.path.join(BASE_DIR, 'Ana', f'q{i}.mp4') for i in range(1, 5)},
             'audios': {f'q{i}': os.path.join(BASE_DIR, 'Ana', f'q{i}_audio.wav') for i in range(1, 5)},
         },
         'David': {
             'image': os.path.join(BASE_DIR, 'David', 'David.jpg'),
+            # Orden A: Entrevista → Cuestionarios
             'intro_video': os.path.join(BASE_DIR, 'David', 'intro.mp4'),
             'intro_audio': os.path.join(BASE_DIR, 'David', 'intro_audio.wav'),
             'formularios_video': os.path.join(BASE_DIR, 'David', 'formularios.mp4'),
             'formularios_audio': os.path.join(BASE_DIR, 'David', 'formularios_audio.wav'),
+            # Orden B: Cuestionarios → Entrevista
+            'intro_cuestionarios_video': os.path.join(BASE_DIR, 'David', 'intro_cuestionarios.mp4'),
+            'intro_cuestionarios_audio': os.path.join(BASE_DIR, 'David', 'intro_cuestionarios_audio.wav'),
+            'intro_entrevista_video': os.path.join(BASE_DIR, 'David', 'intro_entrevista.mp4'),
+            'intro_entrevista_audio': os.path.join(BASE_DIR, 'David', 'intro_entrevista_audio.wav'),
+            # Preguntas de entrevista (comunes a ambos órdenes)
             'videos': {f'q{i}': os.path.join(BASE_DIR, 'David', f'q{i}.mp4') for i in range(1, 5)},
             'audios': {f'q{i}': os.path.join(BASE_DIR, 'David', f'q{i}_audio.wav') for i in range(1, 5)},
         }
@@ -187,3 +205,8 @@ class Questionnaires:
 
 # Global variable to store the currently selected character
 SELECTED_CHARACTER = None
+
+# Global variable to store the experimental order assigned to the participant
+# 'A': Interview first → Questionnaires
+# 'B': Questionnaires first → Interview
+EXPERIMENTAL_ORDER = None

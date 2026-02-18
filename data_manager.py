@@ -23,6 +23,7 @@ class DataManager:
         timestamp (str): Timestamp when the session started
         demo_info (dict): Demographic information about the participant
         character (str): Selected virtual interviewer character
+        experimental_order (str): Experimental order ('A' or 'B')
         folder (str): Path to data storage folder for this participant
         demographic_data (dict): Processed demographic information
         phq9_data (list): List of PHQ-9 questionnaire responses
@@ -30,11 +31,12 @@ class DataManager:
         interview_data (list): List of interview responses with media files
         scores_data (list): List of questionnaire total scores
     """
-    def __init__(self, participant_id, timestamp, demo_info, character):
+    def __init__(self, participant_id, timestamp, demo_info, character, experimental_order='A'):
         self.participant_id = participant_id
         self.timestamp = timestamp
         self.demo_info = demo_info
         self.character = character
+        self.experimental_order = experimental_order
         self.folder = f"data/{participant_id}_{timestamp}"
         
         # Create folder structure for data storage
@@ -62,6 +64,7 @@ class DataManager:
                 - Semestre: Current semester
                 - Fecha_Registro: Registration date/time
                 - Personaje_Seleccionado: Selected virtual interviewer
+                - Orden_Experimental: Experimental order ('A' or 'B')
         """
         return {
             'ID_Participante': self.participant_id,
@@ -71,7 +74,8 @@ class DataManager:
             'Programa': self.demo_info.get('Programa', ''),
             'Semestre': self.demo_info.get('Semestre', ''),
             'Fecha_Registro': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-            'Personaje_Seleccionado': self.character
+            'Personaje_Seleccionado': self.character,
+            'Orden_Experimental': self.experimental_order
         }
     
     def add_phq9_response(self, question_num, item_text, response_raw, response_value):
