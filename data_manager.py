@@ -7,16 +7,23 @@ This module provides functionality for:
 - Recording interview data with audio/video files
 - Generating Excel reports with all collected data
 - Creating unique participant IDs
+
+Author: Jeison Jimenez
+Date: October 2025
+Modified: November 2025 - Added followup_applied field for short-response protocol traceability
 """
 import os
 import pandas as pd
 from datetime import datetime
 
+
 class DataManager:
-    """Manages the collection and storage of experimental data and generates Excel reports.
+    """
+    Manage the collection and storage of experimental data and generate Excel reports.
     
-    This class handles storing participant demographic information, questionnaire responses,
-    interview recordings, and generating consolidated Excel reports with all collected data.
+    This class handles storing participant demographic information, questionnaire
+    responses, interview recordings, and generating consolidated Excel reports with
+    all collected data.
     
     Attributes:
         participant_id (str): Unique identifier for the participant
@@ -52,7 +59,8 @@ class DataManager:
         self.scores_data = []
     
     def _initialize_demographic_data(self):
-        """Creates a dictionary with participant demographic information.
+        """
+        Create a dictionary with participant demographic information.
         
         Returns:
             dict: Dictionary containing demographic data with keys:
@@ -62,7 +70,7 @@ class DataManager:
                 - Sexo: Gender
                 - Programa: Academic program
                 - Semestre: Current semester
-                - Fecha_Registro: Registration date/time
+                - Fecha_Registro: Registration date and time
                 - Personaje_Seleccionado: Selected virtual interviewer
                 - Orden_Experimental: Experimental order ('A' or 'B')
         """
@@ -79,7 +87,8 @@ class DataManager:
         }
     
     def add_phq9_response(self, question_num, item_text, response_raw, response_value):
-        """Adds a response to the PHQ-9 depression screening questionnaire.
+        """
+        Add a response to the PHQ-9 depression screening questionnaire.
         
         Args:
             question_num (int): Question number in the PHQ-9
@@ -97,7 +106,8 @@ class DataManager:
         })
     
     def add_gad7_response(self, question_num, item_text, response_raw, response_value):
-        """Adds a response to the GAD-7 anxiety screening questionnaire.
+        """
+        Add a response to the GAD-7 anxiety screening questionnaire.
         
         Args:
             question_num (int): Question number in the GAD-7
@@ -114,15 +124,30 @@ class DataManager:
             'Valor_Respuesta': response_value
         })
     
-    def add_interview_response(self, question_num, item_text, duration, audio_file, video_file):
-        """Adds a recorded interview response with associated media files.
-        
+    def add_interview_response(self, question_num, item_text, duration,
+                               audio_file, video_file, followup_applied=False):
+        """
+        Add a recorded interview response with associated media files.
+
+        The followup_applied flag is used to track whether the short-response
+        standardization protocol was triggered for this question. This information
+        enables post-hoc analysis of whether followup prompts influenced the
+        acoustic, visual, or linguistic features extracted from the recordings.
+
         Args:
-            question_num (int): Question number in the interview
-            item_text (str): Full text of the question
-            duration (float): Duration of the response in seconds
-            audio_file (str): Path to the audio recording file
-            video_file (str): Path to the video recording file
+            question_num (int): Question number in the interview (1 to 4)
+            item_text (str): Full text of the question presented to the participant
+            duration (float): Total response duration in seconds, including any
+                extended response if the followup protocol was applied
+            audio_file (str): Relative path to the final audio recording file.
+                If the followup was applied, this file contains the merged audio.
+                If the question was skipped, this value is the string 'OMITIDA'.
+            video_file (str): Relative path to the final video recording file.
+                If the followup was applied, this file contains the merged video.
+                If the question was skipped, this value is the string 'OMITIDA'.
+            followup_applied (bool, optional): Whether the short-response
+                standardization prompt was triggered and a second recording was
+                collected and merged for this question. Defaults to False.
         """
         self.interview_data.append({
             'ID_Participante': self.participant_id,
@@ -132,11 +157,13 @@ class DataManager:
             'Duracion_Respuesta_Segundos': round(duration, 2),
             'Archivo_Audio': audio_file,
             'Archivo_Video': video_file,
-            'Personaje_Utilizado': self.character
+            'Personaje_Utilizado': self.character,
+            'Followup_Aplicado': followup_applied
         })
     
     def add_scores(self, phq9_total, gad7_total):
-        """Adds total scores for both screening questionnaires.
+        """
+        Add total scores for both screening questionnaires.
         
         Args:
             phq9_total (int): Total score for PHQ-9 depression screening (0-27)
@@ -151,44 +178,59 @@ class DataManager:
         })
     
     def save_to_excel(self):
-        """Saves all collected data to an Excel file with multiple sheets.
+        """
+        Save all collected data to an Excel file with multiple sheets.
         
         The Excel file includes separate sheets for:
         - Demographic data
         - PHQ-9 responses
         - GAD-7 responses
-        - Interview responses with media file paths
+        - Interview responses with media file paths and followup flag
         - Total scores for both questionnaires
         
         Returns:
-            bool: True if save was successful, False if an error occurred
+            bool: True if save was successful, False if an error occurred.
         """
         try:
-            excel_file = f"{self.folder}/datos_experimento_{self.participant_id}_{self.timestamp}.xlsx"
+            excel_file = (
+                f"{self.folder}/datos_experimento_"
+                f"{self.participant_id}_{self.timestamp}.xlsx"
+            )
             
             with pd.ExcelWriter(excel_file, engine='openpyxl') as writer:
                 if self.demographic_data:
-                    pd.DataFrame([self.demographic_data]).to_excel(writer, sheet_name='Datos_Demograficos', index=False)
+                    pd.DataFrame([self.demographic_data]).to_excel(
+                        writer, sheet_name='Datos_Demograficos', index=False
+                    )
                 if self.phq9_data:
-                    pd.DataFrame(self.phq9_data).to_excel(writer, sheet_name='PHQ9_Respuestas', index=False)
+                    pd.DataFrame(self.phq9_data).to_excel(
+                        writer, sheet_name='PHQ9_Respuestas', index=False
+                    )
                 if self.gad7_data:
-                    pd.DataFrame(self.gad7_data).to_excel(writer, sheet_name='GAD7_Respuestas', index=False)
+                    pd.DataFrame(self.gad7_data).to_excel(
+                        writer, sheet_name='GAD7_Respuestas', index=False
+                    )
                 if self.interview_data:
-                    pd.DataFrame(self.interview_data).to_excel(writer, sheet_name='Entrevista', index=False)
+                    pd.DataFrame(self.interview_data).to_excel(
+                        writer, sheet_name='Entrevista', index=False
+                    )
                 if self.scores_data:
-                    pd.DataFrame(self.scores_data).to_excel(writer, sheet_name='Puntajes_Totales', index=False)
+                    pd.DataFrame(self.scores_data).to_excel(
+                        writer, sheet_name='Puntajes_Totales', index=False
+                    )
             
-            print(f"✓ Datos guardados exitosamente en: {excel_file}")
+            print(f"Datos guardados exitosamente en: {excel_file}")
             return True
         except Exception as e:
-            print(f"✗ Error al guardar datos: {e}")
+            print(f"Error al guardar datos: {e}")
             return False
 
 
 def get_next_participant_id():
-    """Generates the next sequential participant ID.
+    """
+    Generate the next sequential participant ID.
     
-    Creates a new participant ID in the format 'UTB_XXX' where XXX is a 
+    Creates a new participant ID in the format 'UTB_XXX' where XXX is a
     three-digit sequential number. The number is determined by scanning
     existing data folders and incrementing the highest found number.
     
@@ -208,7 +250,7 @@ def get_next_participant_id():
         try:
             num = int(f.split('_')[1])
             numbers.append(num)
-        except:
+        except Exception:
             continue
     
     next_num = max(numbers) + 1 if numbers else 1

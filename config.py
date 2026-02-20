@@ -8,6 +8,7 @@ the application. It includes:
 - Typography definitions
 - Asset paths for multimedia resources
 - Questionnaire items and text content
+- Standardization protocol parameters for short-response detection
 
 The configuration is centralized here to maintain consistency across the application
 and facilitate easy modifications of the experiment parameters.
@@ -15,9 +16,6 @@ and facilitate easy modifications of the experiment parameters.
 Note:
     All paths are relative to the project root directory.
     Screen dimensions are automatically detected from the system.
-
-Author: Jeison Jimenez
-Date: October 2025
 """
 import os
 import pygame
@@ -91,9 +89,11 @@ class Typography:
     BODY_SMALL = int(base_size * 0.55)
     CAPTION = int(base_size * 0.45)
 
-# CAMBIO IMPORTANTE: Usar ruta relativa en lugar de ruta absoluta
-# Esta línea obtiene el directorio donde está config.py y construye la ruta a assets
+
+# Base directory for all multimedia assets, resolved relative to this file
+# to ensure portability across different execution environments.
 BASE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
+
 
 class Assets:
     """
@@ -108,51 +108,112 @@ class Assets:
     Attributes:
         CHARACTERS (dict): A nested dictionary containing all character-related assets:
             - 'image': Path to character's profile image
-            - 'intro_video': Path to character's introduction video (Orden A)
-            - 'intro_audio': Path to character's introduction audio (Orden A)
-            - 'intro_cuestionarios_video': Path to intro for questionnaires first (Orden B)
-            - 'intro_cuestionarios_audio': Path to intro audio for questionnaires (Orden B)
-            - 'intro_entrevista_video': Path to transition to interview (Orden B)
-            - 'intro_entrevista_audio': Path to transition audio to interview (Orden B)
-            - 'formularios_video': Path to character's questionnaires transition (Orden A)
-            - 'formularios_audio': Path to character's questionnaires audio (Orden A)
+            - 'intro_video': Path to character's introduction video (Order A)
+            - 'intro_audio': Path to character's introduction audio (Order A)
+            - 'intro_cuestionarios_video': Path to intro for questionnaires first (Order B)
+            - 'intro_cuestionarios_audio': Path to intro audio for questionnaires (Order B)
+            - 'intro_entrevista_video': Path to transition to interview (Order B)
+            - 'intro_entrevista_audio': Path to transition audio to interview (Order B)
+            - 'formularios_video': Path to character's questionnaires transition (Order A)
+            - 'formularios_audio': Path to character's questionnaires audio (Order A)
+            - 'followup_video': Path to character's short-response followup prompt video
+            - 'followup_audio': Path to character's short-response followup prompt audio
             - 'videos': Dictionary of paths to question videos
             - 'audios': Dictionary of paths to question audio files
+
+    Notes on followup assets:
+        The followup video and audio correspond to the standardized neutral prompt
+        delivered by the avatar when a participant's response falls below the minimum
+        duration threshold defined in Protocol.MIN_RESPONSE_DURATION. The avatar
+        reads the text defined in Protocol.FOLLOWUP_PROMPT_TEXT.
+
+        Expected filenames:
+            assets/Ana/followup.mp4
+            assets/Ana/followup_audio.wav
+            assets/David/followup.mp4
+            assets/David/followup_audio.wav
     """
     CHARACTERS = {
         'Ana': {
             'image': os.path.join(BASE_DIR, 'Ana', 'Ana.jpg'),
-            # Orden A: Entrevista → Cuestionarios
+            # Order A: Interview first, then questionnaires
             'intro_video': os.path.join(BASE_DIR, 'Ana', 'intro.mp4'),
             'intro_audio': os.path.join(BASE_DIR, 'Ana', 'intro_audio.wav'),
             'formularios_video': os.path.join(BASE_DIR, 'Ana', 'formularios.mp4'),
             'formularios_audio': os.path.join(BASE_DIR, 'Ana', 'formularios_audio.wav'),
-            # Orden B: Cuestionarios → Entrevista
+            # Order B: Questionnaires first, then interview
             'intro_cuestionarios_video': os.path.join(BASE_DIR, 'Ana', 'intro_cuestionarios.mp4'),
             'intro_cuestionarios_audio': os.path.join(BASE_DIR, 'Ana', 'intro_cuestionarios_audio.wav'),
             'intro_entrevista_video': os.path.join(BASE_DIR, 'Ana', 'intro_entrevista.mp4'),
             'intro_entrevista_audio': os.path.join(BASE_DIR, 'Ana', 'intro_entrevista_audio.wav'),
-            # Preguntas de entrevista (comunes a ambos órdenes)
+            # Short-response standardization followup prompt (common to both orders)
+            'followup_video': os.path.join(BASE_DIR, 'Ana', 'followup.mp4'),
+            'followup_audio': os.path.join(BASE_DIR, 'Ana', 'followup_audio.wav'),
+            # Interview questions (common to both orders)
             'videos': {f'q{i}': os.path.join(BASE_DIR, 'Ana', f'q{i}.mp4') for i in range(1, 5)},
             'audios': {f'q{i}': os.path.join(BASE_DIR, 'Ana', f'q{i}_audio.wav') for i in range(1, 5)},
         },
         'David': {
             'image': os.path.join(BASE_DIR, 'David', 'David.jpg'),
-            # Orden A: Entrevista → Cuestionarios
+            # Order A: Interview first, then questionnaires
             'intro_video': os.path.join(BASE_DIR, 'David', 'intro.mp4'),
             'intro_audio': os.path.join(BASE_DIR, 'David', 'intro_audio.wav'),
             'formularios_video': os.path.join(BASE_DIR, 'David', 'formularios.mp4'),
             'formularios_audio': os.path.join(BASE_DIR, 'David', 'formularios_audio.wav'),
-            # Orden B: Cuestionarios → Entrevista
+            # Order B: Questionnaires first, then interview
             'intro_cuestionarios_video': os.path.join(BASE_DIR, 'David', 'intro_cuestionarios.mp4'),
             'intro_cuestionarios_audio': os.path.join(BASE_DIR, 'David', 'intro_cuestionarios_audio.wav'),
             'intro_entrevista_video': os.path.join(BASE_DIR, 'David', 'intro_entrevista.mp4'),
             'intro_entrevista_audio': os.path.join(BASE_DIR, 'David', 'intro_entrevista_audio.wav'),
-            # Preguntas de entrevista (comunes a ambos órdenes)
+            # Short-response standardization followup prompt (common to both orders)
+            'followup_video': os.path.join(BASE_DIR, 'David', 'followup.mp4'),
+            'followup_audio': os.path.join(BASE_DIR, 'David', 'followup_audio.wav'),
+            # Interview questions (common to both orders)
             'videos': {f'q{i}': os.path.join(BASE_DIR, 'David', f'q{i}.mp4') for i in range(1, 5)},
             'audios': {f'q{i}': os.path.join(BASE_DIR, 'David', f'q{i}_audio.wav') for i in range(1, 5)},
         }
     }
+
+
+class Protocol:
+    """
+    Experimental protocol parameters for the assessment session.
+
+    This class centralizes all parameters that govern the behavioral rules
+    of the data collection protocol, ensuring consistency and traceability
+    across sessions. Modifying values here propagates automatically to all
+    screens and recording logic without requiring code changes elsewhere.
+
+    Attributes:
+        MIN_RESPONSE_DURATION (int): Minimum acceptable response duration in seconds.
+            Responses shorter than this threshold trigger the standardized followup
+            prompt delivered by the avatar. This value should be agreed upon by the
+            research team and documented in the study protocol.
+
+        FOLLOWUP_PROMPT_TEXT (str): The standardized neutral text displayed on screen
+            alongside the avatar video during the followup prompt. This text must match
+            exactly what the avatar says in the followup audio/video assets to ensure
+            consistency between the visual and auditory modalities.
+
+            The wording follows non-directive interviewing principles: it validates the
+            participant's prior response, invites elaboration without introducing new
+            content, and preserves participant autonomy through open-ended phrasing.
+
+    Notes:
+        The followup prompt is triggered at most once per question. If the participant's
+        extended response is also short, it is accepted without further prompting to
+        avoid generating undue pressure during the assessment.
+
+        Question 4 is exempt from the followup protocol when skipped via the OMITIR
+        button, since skipping is itself a valid and pre-planned response option.
+    """
+    MIN_RESPONSE_DURATION = 15  # Seconds below which the followup prompt is triggered
+
+    FOLLOWUP_PROMPT_TEXT = (
+        "Entiendo. ¿Podrías contarme un poco más sobre eso?\n"
+        "Tómate el tiempo que necesites."
+    )
+
 
 class Questionnaires:
     """
@@ -166,12 +227,13 @@ class Questionnaires:
         INTERVIEW_QUESTIONS (list): List of open-ended interview questions
         PHQ9_ITEMS (list): The 9 items of the Patient Health Questionnaire (PHQ-9)
         GAD7_ITEMS (list): The 7 items of the Generalized Anxiety Disorder scale (GAD-7)
+        LIKERT_OPTIONS (list): Response options for Likert-scale items
     """
     INTERVIEW_QUESTIONS = [
         "\n ¿Cómo te has sentido en general durante las últimas dos semanas?\n ¿Has notado cambios en tu estado de ánimo o en tus emociones?",
         "\n ¿En qué momentos específicos te has sentido ansioso/a o preocupado/a recientemente? \n ¿Cómo has manejado esas situaciones?",
         "\n Reflexiona sobre cualquier cambio en tus patrones de sueño, apetito o niveles de energía. ¿Has notado algo diferente?",
-        "\n Si hay algo más que quieras compartir sobre tu bienestar emocional o mental, este es tu espacio. \n Siéntete libre de expresarte con confianza. \n\n Si no deseas agregar nada más, puedes presionar el botón 'OMITIR'"
+        "\n Si hay algo más que quieras compartir sobre tu bienestar emocional o mental, este es tu espacio. \n Siéntete libre de expresarte con confianza."
     ]
     
     PHQ9_ITEMS = [
@@ -203,10 +265,11 @@ class Questionnaires:
         "Casi todos\nlos días"
     ]
 
+
 # Global variable to store the currently selected character
 SELECTED_CHARACTER = None
 
 # Global variable to store the experimental order assigned to the participant
-# 'A': Interview first → Questionnaires
-# 'B': Questionnaires first → Interview
+# 'A': Interview first, then questionnaires
+# 'B': Questionnaires first, then interview
 EXPERIMENTAL_ORDER = None

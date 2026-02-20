@@ -16,8 +16,17 @@ Screens implemented:
 Each screen manages its own event handling, state updates, and rendering while
 maintaining consistent UI patterns defined in the components module.
 
+Recording strategy for InterviewScreen:
+    All recordings are written to discrete part files (_part1, _part2) and merged
+    into the final output file only after all parts are fully closed. This eliminates
+    frame corruption that can occur when a file is read immediately after being written
+    by the same process. When no followup is triggered, the single part file is renamed
+    directly to the final path without invoking the merge pipeline.
+
 Author: Jeison Jimenez
 Date: October 2025
+Modified: November 2025 - Added short-response standardization protocol
+Modified: February 2026 - Replaced in-place merge with part-based recording strategy
 """
 import pygame
 import os
@@ -49,21 +58,21 @@ class BaseScreen:
         self.clock = pygame.time.Clock()
         self.running = True
         self.result = None
-    
+
     def handle_events(self):
-        """Manejo de eventos - Override en subclases"""
+        """Event handling - override in subclasses."""
         pass
-    
+
     def update(self):
-        """Lógica de actualización - Override en subclases"""
+        """State update logic - override in subclasses."""
         pass
-    
+
     def draw(self):
-        """Renderizado - Override en subclases"""
+        """Rendering logic - override in subclasses."""
         pass
-    
+
     def run(self):
-        """Loop principal de la pantalla"""
+        """Main screen loop."""
         while self.running:
             self.handle_events()
             self.update()
@@ -105,40 +114,37 @@ class DemographicScreen(BaseScreen):
         self.selected_gender = 0
         self.selected_program = 0
         self.selected_semester = 0
-        
+
         self.gender_options = ["Masculino", "Femenino", "No binario", "Prefiero no definirlo"]
-        self.program_options = ["Ingeniería de Sistemas", "Psicología", "Otro"]
+        self.program_options = ["Ingenieria de Sistemas", "Psicologia", "Otro"]
         self.semester_options = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Egresado"]
-        
-        # Initialize UI components and their positions
+
         center_x = SCREEN_WIDTH // 2
         self.input_rect = pygame.Rect(center_x - 200, int(SCREEN_HEIGHT * 0.35), 400, 50)
         self.gender_rect = pygame.Rect(center_x - 200, int(SCREEN_HEIGHT * 0.45), 400, 50)
         self.program_rect = pygame.Rect(center_x - 200, int(SCREEN_HEIGHT * 0.55), 400, 50)
         self.semester_rect = pygame.Rect(center_x - 200, int(SCREEN_HEIGHT * 0.65), 400, 50)
-        self.continue_button = Button(center_x - 100, int(SCREEN_HEIGHT * 0.8), 200, 60, 
-                                     "CONTINUAR", Typography.BODY_MEDIUM)
-        
+        self.continue_button = Button(center_x - 100, int(SCREEN_HEIGHT * 0.8), 200, 60,
+                                      "CONTINUAR", Typography.BODY_MEDIUM)
+
         self.cursor_visible = True
         self.cursor_timer = 0
-    
+
     def handle_events(self):
-        mouse_pos = pygame.mouse.get_pos()
         current_time = pygame.time.get_ticks()
-        
-        # Toggle cursor visibility every 500ms
+
         if current_time - self.cursor_timer > 500:
             self.cursor_visible = not self.cursor_visible
             self.cursor_timer = current_time
-        
+
         for event in pygame.event.get():
             if event.type == QUIT:
                 pygame.quit()
                 sys.exit()
-            
+
             if event.type == MOUSEBUTTONDOWN:
                 self.input_active = self.input_rect.collidepoint(event.pos)
-                
+
                 if self.continue_button.check_click(event.pos) and self.current_input.strip():
                     self.result = {
                         'Edad': self.current_input.strip(),
@@ -147,8 +153,7 @@ class DemographicScreen(BaseScreen):
                         'Semestre': self.semester_options[self.selected_semester]
                     }
                     self.running = False
-                
-                # Handle option selectors clicks
+
                 center_x = SCREEN_WIDTH // 2
                 if self.gender_rect.collidepoint(event.pos):
                     direction = -1 if event.pos[0] < center_x else 1
@@ -159,7 +164,7 @@ class DemographicScreen(BaseScreen):
                 if self.semester_rect.collidepoint(event.pos):
                     direction = -1 if event.pos[0] < center_x else 1
                     self.selected_semester = (self.selected_semester + direction) % len(self.semester_options)
-            
+
             if event.type == KEYDOWN and self.input_active:
                 if event.key == K_BACKSPACE:
                     self.current_input = self.current_input[:-1]
@@ -167,59 +172,73 @@ class DemographicScreen(BaseScreen):
                     self.input_active = False
                 elif event.unicode.isdigit():
                     self.current_input += event.unicode
-    
+
     def update(self):
         self.continue_button.check_hover(pygame.mouse.get_pos())
-    
+
     def draw(self):
         self.screen.fill(Colors.BACKGROUND)
         center_x = SCREEN_WIDTH // 2
-        
-        # Títulos
-        draw_text(self.screen, "Datos Demográficos", (center_x, int(SCREEN_HEIGHT * 0.12)), 
-                 Typography.TITLE, Colors.PRIMARY, True, True)
-        draw_text(self.screen, "Por favor, ingresa tus datos:", (center_x, int(SCREEN_HEIGHT * 0.2)), 
-                 Typography.BODY_MEDIUM, Colors.TEXT_DARK, False, True)
-        
-        # Draw input fields and selectors
-        self._draw_input_field(self.input_rect, "Edad:", self.current_input, self.input_active, self.cursor_visible)
+
+        draw_text(self.screen, "Datos Demográficos", (center_x, int(SCREEN_HEIGHT * 0.12)),
+                  Typography.TITLE, Colors.PRIMARY, True, True)
+        draw_text(self.screen, "Por favor, ingresa tus datos:", (center_x, int(SCREEN_HEIGHT * 0.2)),
+                  Typography.BODY_MEDIUM, Colors.TEXT_DARK, False, True)
+
+        self._draw_input_field(self.input_rect, "Edad:", self.current_input,
+                               self.input_active, self.cursor_visible)
         self._draw_selector(self.gender_rect, "Sexo:", self.gender_options[self.selected_gender])
         self._draw_selector(self.program_rect, "Programa:", self.program_options[self.selected_program])
         self._draw_selector(self.semester_rect, "Semestre:", self.semester_options[self.selected_semester])
-        
+
         self.continue_button.draw(self.screen)
-    
+
     def _draw_input_field(self, rect, label, text, active, show_cursor):
-        """Helper para dibujar campo de entrada"""
-        draw_text(self.screen, label, (rect.x, rect.y - 35), Typography.BODY_MEDIUM, Colors.TEXT_DARK, True)
+        """
+        Draw a labeled text input field with optional blinking cursor.
+
+        Args:
+            rect (pygame.Rect): Rectangle defining the input field area
+            label (str): Label text displayed above the field
+            text (str): Current content of the input field
+            active (bool): Whether the field currently has focus
+            show_cursor (bool): Whether the blinking cursor is in its visible phase
+        """
+        draw_text(self.screen, label, (rect.x, rect.y - 35),
+                  Typography.BODY_MEDIUM, Colors.TEXT_DARK, True)
         pygame.draw.rect(self.screen, Colors.SECONDARY, rect, border_radius=5)
         border_color = Colors.PRIMARY if active else Colors.BORDER
         pygame.draw.rect(self.screen, border_color, rect, 2, border_radius=5)
-        
+
         font = pygame.font.SysFont('Arial', Typography.BODY_MEDIUM)
         text_surf = font.render(text, True, Colors.TEXT_DARK)
         self.screen.blit(text_surf, (rect.x + 15, rect.y + 12))
-        
+
         if active and show_cursor:
             cursor_x = rect.x + 15 + text_surf.get_width()
-            pygame.draw.line(self.screen, Colors.TEXT_DARK, 
-                           (cursor_x, rect.y + 10), (cursor_x, rect.y + 40), 2)
-    
+            pygame.draw.line(self.screen, Colors.TEXT_DARK,
+                             (cursor_x, rect.y + 10), (cursor_x, rect.y + 40), 2)
+
     def _draw_selector(self, rect, label, value):
-        """Helper method to draw a selector with arrow buttons.
-        
+        """
+        Draw a labeled selector with left and right arrow indicators.
+
         Args:
             rect (pygame.Rect): Rectangle defining the selector area
-            label (str): Label text to display above the selector
-            value (str): Current selected value to display
+            label (str): Label text displayed above the selector
+            value (str): Currently selected value to display
         """
-        draw_text(self.screen, label, (rect.x, rect.y - 35), Typography.BODY_MEDIUM, Colors.TEXT_DARK, True)
+        draw_text(self.screen, label, (rect.x, rect.y - 35),
+                  Typography.BODY_MEDIUM, Colors.TEXT_DARK, True)
         pygame.draw.rect(self.screen, Colors.SECONDARY, rect, border_radius=5)
         pygame.draw.rect(self.screen, Colors.BORDER, rect, 2, border_radius=5)
-        
-        draw_text(self.screen, "<", (rect.x + 30, rect.centery), Typography.BODY_LARGE, Colors.TEXT_LIGHT, True, True)
-        draw_text(self.screen, ">", (rect.right - 30, rect.centery), Typography.BODY_LARGE, Colors.TEXT_LIGHT, True, True)
-        draw_text(self.screen, value, rect.center, Typography.BODY_MEDIUM, Colors.TEXT_DARK, False, True)
+
+        draw_text(self.screen, "<", (rect.x + 30, rect.centery),
+                  Typography.BODY_LARGE, Colors.TEXT_LIGHT, True, True)
+        draw_text(self.screen, ">", (rect.right - 30, rect.centery),
+                  Typography.BODY_LARGE, Colors.TEXT_LIGHT, True, True)
+        draw_text(self.screen, value, rect.center,
+                  Typography.BODY_MEDIUM, Colors.TEXT_DARK, False, True)
 
 
 class CharacterScreen(BaseScreen):
@@ -244,51 +263,51 @@ class CharacterScreen(BaseScreen):
     def __init__(self, screen):
         super().__init__(screen)
         self.load_character_images()
-    
+
     def load_character_images(self):
-        """Load and scale character profile images.
-        
+        """
+        Load and scale character profile images.
+
         Loads character images from assets and scales them according to screen size
         while maintaining aspect ratio. Creates click detection areas for each character.
         """
         try:
-            # Calculate size based on screen resolution
-            # Use smaller screen dimension to maintain proportions
             base_size = min(SCREEN_WIDTH, SCREEN_HEIGHT)
-            base_width = int(base_size * 0.35)  # Scale to 35% of screen dimension
-            target_height = int(base_width * 16 / 9)  # Maintain 16:9 aspect ratio
-            
-            # Cap maximum size on large screens
-            max_width = 700  # Maximum width of 700 pixels
+            base_width = int(base_size * 0.35)
+            target_height = int(base_width * 16 / 9)
+
+            max_width = 700
             if base_width > max_width:
                 base_width = max_width
                 target_height = int(max_width * 16 / 9)
-            
+
             ana_img = pygame.image.load(Assets.CHARACTERS['Ana']['image'])
             david_img = pygame.image.load(Assets.CHARACTERS['David']['image'])
-            
+
             self.ana_image = pygame.transform.scale(ana_img, (base_width, target_height))
             self.david_image = pygame.transform.scale(david_img, (base_width, target_height))
-            
+
             center_x = SCREEN_WIDTH // 2
             center_y = SCREEN_HEIGHT // 2
             separation = base_width + 100
-            
-            self.ana_rect = self.ana_image.get_rect(center=(center_x - separation//2, center_y + 80))
-            self.david_rect = self.david_image.get_rect(center=(center_x + separation//2, center_y + 80))
-            
+
+            self.ana_rect = self.ana_image.get_rect(
+                center=(center_x - separation // 2, center_y + 80))
+            self.david_rect = self.david_image.get_rect(
+                center=(center_x + separation // 2, center_y + 80))
+
             self.images_loaded = True
             self.separation = separation
         except Exception as e:
-            print(f"Error cargando imágenes: {e}")
+            print(f"Error cargando imagenes de personajes: {e}")
             self.images_loaded = False
-    
+
     def handle_events(self):
         for event in pygame.event.get():
             if event.type == QUIT:
                 pygame.quit()
                 sys.exit()
-            
+
             if event.type == MOUSEBUTTONDOWN and self.images_loaded:
                 if self.ana_rect.collidepoint(event.pos):
                     self.result = 'Ana'
@@ -296,47 +315,50 @@ class CharacterScreen(BaseScreen):
                 elif self.david_rect.collidepoint(event.pos):
                     self.result = 'David'
                     self.running = False
-    
+
     def update(self):
         pass
-    
+
     def draw(self):
         self.screen.fill(Colors.BACKGROUND)
         center_x = SCREEN_WIDTH // 2
-        
-        draw_text(self.screen, "Selecciona tu Personaje", (center_x, int(SCREEN_HEIGHT * 0.12)), 
-                 Typography.TITLE, Colors.PRIMARY, True, True)
-        draw_text(self.screen, "Haz clic en la imagen del personaje que te acompañará", 
-                 (center_x, int(SCREEN_HEIGHT * 0.18)), Typography.BODY_MEDIUM, Colors.TEXT_DARK, False, True)
-        
+
+        draw_text(self.screen, "Selecciona tu Personaje", (center_x, int(SCREEN_HEIGHT * 0.12)),
+                  Typography.TITLE, Colors.PRIMARY, True, True)
+        draw_text(self.screen, "Haz clic en la imagen del personaje que te acompañará",
+                  (center_x, int(SCREEN_HEIGHT * 0.18)),
+                  Typography.BODY_MEDIUM, Colors.TEXT_DARK, False, True)
+
         if self.images_loaded:
             mouse_pos = pygame.mouse.get_pos()
             ana_hovered = self.ana_rect.collidepoint(mouse_pos)
             david_hovered = self.david_rect.collidepoint(mouse_pos)
-            
-            # Nombres
-            draw_text(self.screen, "ANA", (center_x - self.separation//2, self.ana_rect.top - 30), 
-                     Typography.HEADING, Colors.PRIMARY, True, True)
-            draw_text(self.screen, "DAVID", (center_x + self.separation//2, self.david_rect.top - 30), 
-                     Typography.HEADING, Colors.PRIMARY, True, True)
-            
-            # Bordes
+
+            draw_text(self.screen, "ANA",
+                      (center_x - self.separation // 2, self.ana_rect.top - 30),
+                      Typography.HEADING, Colors.PRIMARY, True, True)
+            draw_text(self.screen, "DAVID",
+                      (center_x + self.separation // 2, self.david_rect.top - 30),
+                      Typography.HEADING, Colors.PRIMARY, True, True)
+
             ana_color = Colors.BUTTON_ACTIVE if ana_hovered else Colors.BORDER
             david_color = Colors.BUTTON_ACTIVE if david_hovered else Colors.BORDER
-            pygame.draw.rect(self.screen, ana_color, self.ana_rect.inflate(15, 15), 3, border_radius=12)
-            pygame.draw.rect(self.screen, david_color, self.david_rect.inflate(15, 15), 3, border_radius=12)
-            
-            # Imágenes
+            pygame.draw.rect(self.screen, ana_color,
+                             self.ana_rect.inflate(15, 15), 3, border_radius=12)
+            pygame.draw.rect(self.screen, david_color,
+                             self.david_rect.inflate(15, 15), 3, border_radius=12)
+
             self.screen.blit(self.ana_image, self.ana_rect)
             self.screen.blit(self.david_image, self.david_rect)
-            
-            # Overlay de hover
+
             if ana_hovered:
-                overlay = pygame.Surface((self.ana_rect.width, self.ana_rect.height), pygame.SRCALPHA)
+                overlay = pygame.Surface(
+                    (self.ana_rect.width, self.ana_rect.height), pygame.SRCALPHA)
                 overlay.fill((26, 115, 191, 30))
                 self.screen.blit(overlay, self.ana_rect)
             if david_hovered:
-                overlay = pygame.Surface((self.david_rect.width, self.david_rect.height), pygame.SRCALPHA)
+                overlay = pygame.Surface(
+                    (self.david_rect.width, self.david_rect.height), pygame.SRCALPHA)
                 overlay.fill((26, 115, 191, 30))
                 self.screen.blit(overlay, self.david_rect)
 
@@ -357,7 +379,8 @@ class InfoScreen(BaseScreen):
         button_text (str, optional): Text for the continue button
         progress (float, optional): Progress value for progress bar (0.0 to 1.0)
         show_video (bool, optional): Whether to show video content
-        video_type (str, optional): Type of video to show ('intro', 'formularios', or 'question')
+        video_type (str, optional): Type of video to show ('intro', 'formularios',
+            'intro_cuestionarios', 'intro_entrevista', or 'question')
         video_key (str, optional): Key for specific question video
         selected_character (str, optional): Selected character name for video content
 
@@ -383,17 +406,17 @@ class InfoScreen(BaseScreen):
         self.progress = progress
         self.show_video = show_video
         self.selected_character = selected_character
-        
-        # Configurar video player si es necesario
+
         self.video_player = None
         if show_video and selected_character:
             video_w = int(SCREEN_WIDTH * 0.3)
             video_h = int(SCREEN_HEIGHT * 0.7)
-            self.video_player = VideoPlayer(int(SCREEN_WIDTH * 0.1), int(SCREEN_HEIGHT * 0.15), video_w, video_h)
-            
+            self.video_player = VideoPlayer(
+                int(SCREEN_WIDTH * 0.1), int(SCREEN_HEIGHT * 0.15), video_w, video_h)
+
             video_path = None
             audio_path = None
-            
+
             try:
                 if video_type == 'intro':
                     video_path = Assets.CHARACTERS[selected_character]['intro_video']
@@ -410,38 +433,28 @@ class InfoScreen(BaseScreen):
                 elif video_type == 'question' and video_key:
                     video_path = Assets.CHARACTERS[selected_character]['videos'][video_key]
                     audio_path = Assets.CHARACTERS[selected_character]['audios'][video_key]
-                
+
                 if video_path and os.path.exists(video_path):
                     self.video_player.load_video(video_path, audio_path)
                 else:
-                    print(f"Video no encontrado: {video_path}")
-                    print(f"Continuando sin video...")
+                    print(f"InfoScreen: video not found at {video_path}. Continuing without video.")
                     self.video_player = None
             except Exception as e:
-                print(f"Error cargando video: {e}")
-                print(f"Continuando sin video...")
+                print(f"InfoScreen: error loading video: {e}. Continuing without video.")
                 self.video_player = None
-        
-        # Posicionar botón principal
+
         center_x = SCREEN_WIDTH // 2
-        if self.video_player:
-            button_x = int(SCREEN_WIDTH * 0.61)
-        else:
-            button_x = center_x - 100
-        
-        self.button = Button(button_x, int(SCREEN_HEIGHT * 0.8), 200, 60, 
-                           button_text, Typography.BODY_MEDIUM)
-        
+        button_x = int(SCREEN_WIDTH * 0.61) if self.video_player else center_x - 100
+        self.button = Button(button_x, int(SCREEN_HEIGHT * 0.8), 200, 60,
+                             button_text, Typography.BODY_MEDIUM)
+
         self.replay_button = None
         if show_video and self.video_player:
             replay_x = int(SCREEN_WIDTH * 0.1) + int(SCREEN_WIDTH * 0.3) // 2 - 100
             replay_y = int(SCREEN_HEIGHT * 0.88)
-            self.replay_button = Button(
-                replay_x, replay_y, 200, 50,
-                "Reproducir",
-                Typography.BODY_SMALL
-            )
-    
+            self.replay_button = Button(replay_x, replay_y, 200, 50,
+                                        "Reproducir", Typography.BODY_SMALL)
+
     def handle_events(self):
         for event in pygame.event.get():
             if event.type == QUIT:
@@ -449,71 +462,67 @@ class InfoScreen(BaseScreen):
                     self.video_player.stop()
                 pygame.quit()
                 sys.exit()
-            
+
             if event.type == MOUSEBUTTONDOWN:
                 if self.button.check_click(event.pos):
                     if self.video_player:
                         self.video_player.stop()
                     self.running = False
-                
+
                 if self.replay_button and self.replay_button.check_click(event.pos):
                     if self.video_player:
                         self.video_player.restart()
-    
+
     def update(self):
         if self.video_player:
             self.video_player.update()
-        
+
         self.button.check_hover(pygame.mouse.get_pos())
-        
+
         if self.replay_button:
             self.replay_button.check_hover(pygame.mouse.get_pos())
-    
+
     def draw(self):
         self.screen.fill(Colors.BACKGROUND)
-        
-        # Video si existe
+
         if self.video_player:
             self.video_player.draw(self.screen)
-            
+
             if self.video_player.has_ended and self.replay_button:
                 self.replay_button.draw(self.screen)
-            
+
             content_x = int(SCREEN_WIDTH * 0.68)
             card_w = int(SCREEN_WIDTH * 0.45)
         else:
             content_x = SCREEN_WIDTH // 2
             card_w = int(SCREEN_WIDTH * 0.5)
-        
-        # Card de contenido
+
         card_h = int(SCREEN_HEIGHT * 0.6)
-        card_rect = draw_card(self.screen, content_x - card_w//2, int(SCREEN_HEIGHT * 0.15), card_w, card_h)
-        
+        card_rect = draw_card(self.screen, content_x - card_w // 2,
+                              int(SCREEN_HEIGHT * 0.15), card_w, card_h)
+
         y_pos = card_rect.y + 40
-        
-        # Título
-        draw_text(self.screen, self.title, (content_x, y_pos), 
-                 Typography.TITLE, Colors.PRIMARY, True, True)
+
+        draw_text(self.screen, self.title, (content_x, y_pos),
+                  Typography.TITLE, Colors.PRIMARY, True, True)
         y_pos += Typography.TITLE + 30
-        
-        # Subtítulo
+
         if self.subtitle:
-            draw_text(self.screen, self.subtitle, (content_x, y_pos), 
-                     Typography.HEADING, Colors.TEXT_DARK, True, True)
+            draw_text(self.screen, self.subtitle, (content_x, y_pos),
+                      Typography.HEADING, Colors.TEXT_DARK, True, True)
             y_pos += Typography.HEADING + 20
-        
-        # Cuerpo
+
         if self.body:
-            draw_multiline_text(self.screen, self.body, (content_x, y_pos), 
-                              Typography.BODY_MEDIUM, card_w - 60, Colors.TEXT_DARK, False, True)
-        
-        # Barra de progreso
+            draw_multiline_text(self.screen, self.body, (content_x, y_pos),
+                                Typography.BODY_MEDIUM, card_w - 60,
+                                Colors.TEXT_DARK, False, True)
+
         if self.progress is not None:
-            progress_bar = ProgressBar(SCREEN_WIDTH // 2 - 200, int(SCREEN_HEIGHT * 0.77), 400, 25)
+            progress_bar = ProgressBar(SCREEN_WIDTH // 2 - 200,
+                                       int(SCREEN_HEIGHT * 0.77), 400, 25)
             progress_bar.update(self.progress)
             progress_bar.draw(self.screen)
-        
-        # Botón
+
         self.button.draw(self.screen)
 
 
@@ -554,134 +563,147 @@ class QuestionnaireScreen(BaseScreen):
         self.options = options
         self.title = title
         self.data_manager = data_manager
-        self.measure_type = measure_type  # 'PHQ9' o 'GAD7'
+        self.measure_type = measure_type
         self.responses = []
         self.current_item = 0
         self.selected_option = None
         self.option_selected_time = 0
-        
-        # Crear botones de opciones
+
         self.create_option_buttons()
-    
+
     def create_option_buttons(self):
-        """Crea los botones para las opciones de respuesta"""
+        """Create the response option buttons for the Likert scale."""
         button_width = int(SCREEN_WIDTH * 0.18)
         button_height = 80
         spacing = 20
         total_width = len(self.options) * button_width + (len(self.options) - 1) * spacing
         start_x = (SCREEN_WIDTH - total_width) // 2
-        
+
         self.option_buttons = []
         for i, option in enumerate(self.options):
             x_pos = start_x + i * (button_width + spacing)
-            btn = Button(x_pos, int(SCREEN_HEIGHT * 0.68), button_width, button_height, 
-                        option, Typography.BODY_SMALL, is_option=True)
+            btn = Button(x_pos, int(SCREEN_HEIGHT * 0.68), button_width, button_height,
+                         option, Typography.BODY_SMALL, is_option=True)
             self.option_buttons.append(btn)
-    
+
     def handle_events(self):
         for event in pygame.event.get():
             if event.type == QUIT:
                 pygame.quit()
                 sys.exit()
-            
+
             if event.type == MOUSEBUTTONDOWN:
                 for i, button in enumerate(self.option_buttons):
                     if button.check_click(event.pos):
                         self.selected_option = i
                         self.option_selected_time = pygame.time.get_ticks()
-                        # Actualizar estados de botones
                         for j, btn in enumerate(self.option_buttons):
                             btn.is_active = (j == i)
-    
+
     def update(self):
-        # Actualizar hover
         mouse_pos = pygame.mouse.get_pos()
         for button in self.option_buttons:
             button.check_hover(mouse_pos)
-        
-        # Si se seleccionó una opción, esperar delay antes de avanzar
+
         if self.selected_option is not None:
             if pygame.time.get_ticks() - self.option_selected_time >= 300:
                 self.save_response()
-                
-                # Verificar si hay más preguntas ANTES de avanzar
+
                 if self.current_item + 1 < len(self.items):
                     self.next_item()
                 else:
-                    # Ya completamos todas las preguntas
                     self.result = self.responses
                     self.running = False
-    
+
     def save_response(self):
-        """Guarda la respuesta actual"""
+        """Save the current item response to the data manager."""
         item_text = self.items[self.current_item]
         response_text = self.options[self.selected_option]
-        
+
         if self.measure_type == 'PHQ9':
             self.data_manager.add_phq9_response(
-                self.current_item + 1, item_text, response_text, self.selected_option
-            )
+                self.current_item + 1, item_text, response_text, self.selected_option)
         elif self.measure_type == 'GAD7':
             self.data_manager.add_gad7_response(
-                self.current_item + 1, item_text, response_text, self.selected_option
-            )
-        
+                self.current_item + 1, item_text, response_text, self.selected_option)
+
         self.responses.append(self.selected_option)
-    
+
     def next_item(self):
-        """Avanza al siguiente ítem"""
+        """Advance to the next questionnaire item and reset selection state."""
         self.current_item += 1
         self.selected_option = None
         self.option_selected_time = 0
-        # Resetear botones
         for btn in self.option_buttons:
             btn.is_active = False
-    
+
     def draw(self):
         self.screen.fill(Colors.BACKGROUND)
-        
-        # Card de pregunta (más alto para incluir la leyenda)
+
         card_w = int(SCREEN_WIDTH * 0.7)
         card_h = int(SCREEN_HEIGHT * 0.5)
-        card_rect = draw_card(self.screen, (SCREEN_WIDTH - card_w)//2, int(SCREEN_HEIGHT * 0.1), card_w, card_h)
-        
-        # Número de pregunta
-        draw_text(self.screen, f"Pregunta {self.current_item + 1} de {len(self.items)}", 
-                 (SCREEN_WIDTH//2, card_rect.y + 30), 
-                 Typography.BODY_MEDIUM, Colors.PRIMARY, True, True)
-        
-        # Leyenda contextual
-        context_text = "\n Durante las últimas 2 semanas, qué tan seguido ha tenido molestias debido a:"
-        draw_multiline_text(self.screen, context_text, 
-                          (SCREEN_WIDTH//2, card_rect.y + 70), 
-                          Typography.BODY_SMALL, card_w - 100, Colors.TEXT_LIGHT, True, True)
-        
-        # Texto de la pregunta
-        draw_multiline_text(self.screen, self.items[self.current_item], 
-                          (SCREEN_WIDTH//2, card_rect.y + 130), 
-                          Typography.BODY_MEDIUM, card_w - 100, Colors.TEXT_DARK, True, True)
-        
-        # Instrucción
-        draw_text(self.screen, "Selecciona una opción:", 
-                 (SCREEN_WIDTH//2, int(SCREEN_HEIGHT * 0.53)), 
-                 Typography.BODY_MEDIUM, Colors.TEXT_DARK, True, True)
-        
-        # Botones de opciones
+        card_rect = draw_card(self.screen, (SCREEN_WIDTH - card_w) // 2,
+                              int(SCREEN_HEIGHT * 0.1), card_w, card_h)
+
+        draw_text(self.screen, f"Pregunta {self.current_item + 1} de {len(self.items)}",
+                  (SCREEN_WIDTH // 2, card_rect.y + 30),
+                  Typography.BODY_MEDIUM, Colors.PRIMARY, True, True)
+
+        context_text = (
+            "\n Durante las ultimas 2 semanas, "
+            "que tan seguido ha tenido molestias debido a:"
+        )
+        draw_multiline_text(self.screen, context_text,
+                            (SCREEN_WIDTH // 2, card_rect.y + 70),
+                            Typography.BODY_SMALL, card_w - 100,
+                            Colors.TEXT_LIGHT, True, True)
+
+        draw_multiline_text(self.screen, self.items[self.current_item],
+                            (SCREEN_WIDTH // 2, card_rect.y + 130),
+                            Typography.BODY_MEDIUM, card_w - 100,
+                            Colors.TEXT_DARK, True, True)
+
+        draw_text(self.screen, "Selecciona una opción:",
+                  (SCREEN_WIDTH // 2, int(SCREEN_HEIGHT * 0.53)),
+                  Typography.BODY_MEDIUM, Colors.TEXT_DARK, True, True)
+
         for button in self.option_buttons:
             button.draw(self.screen)
 
 
 class InterviewScreen(BaseScreen):
     """
-    Screen for recording interview responses.
+    Screen for recording interview responses with short-response standardization.
 
-    This screen manages the video interview process, including video playback
-    of questions and recording of participant responses. It handles both audio
-    and video recording synchronization and provides visual feedback.
+    This screen manages the video interview process, including video playback of
+    questions and recording of participant responses. It coordinates audio and video
+    recording and provides visual feedback throughout the session.
+
+    Recording strategy (part-based):
+        All recordings are written to discrete numbered part files rather than
+        directly to the final output paths. This ensures that every source file
+        consumed by the merge functions is fully closed before the merge begins,
+        eliminating the frame-corruption artifacts that occur when reading a file
+        immediately after writing it.
+
+        - Without followup: one part (_part1) is written, then renamed to the
+          final path. No merge is performed.
+        - With followup: two parts (_part1, _part2) are written sequentially,
+          then merged into the final path. Both part files are deleted afterward
+          only if both merges succeeded.
+
+        In both cases, extract_features.py sees only the final files
+        audio_Q{NN}.wav and video_Q{NN}.avi.
+
+    Followup protocol:
+        If the initial response duration is below Protocol.MIN_RESPONSE_DURATION,
+        the avatar delivers a standardized neutral prompt (followup video/audio)
+        inviting the participant to elaborate. A second recording is then captured.
+        The prompt is triggered at most once per question.
 
     Args:
         screen (pygame.Surface): The main display surface
-        question_num (int): Current question number
+        question_num (int): Current question number (1 to 4)
         question_text (str): Text of the current question
         data_manager (DataManager): Instance for data persistence
         selected_character (str): Name of the selected interviewer character
@@ -691,20 +713,31 @@ class InterviewScreen(BaseScreen):
         question_text (str): Question content
         data_manager (DataManager): Data manager instance
         selected_character (str): Character name
-        state (str): Current screen state ('countdown', 'preparation', 'recording')
-        audio_file (str): Path for saving audio recording
-        video_file (str): Path for saving video recording
+        state (str): Current screen state:
+            'countdown'          - Pre-question countdown timer
+            'preparation'        - Question video playback and record button
+            'recording'          - Initial recording in progress
+            'followup'           - Followup prompt video and record button
+            'followup_recording' - Extended recording in progress
+        audio_file (str): Final output path for the audio file
+        video_file (str): Final output path for the video file
+        part1_audio (str): Path for the initial recording audio part
+        part1_video (str): Path for the initial recording video part
+        part2_audio (str): Path for the followup recording audio part
+        part2_video (str): Path for the followup recording video part
         countdown (int): Countdown timer value
         countdown_timer (int): Countdown timestamp
-        recording (bool): Whether currently recording
-        start_time (int): Recording start timestamp
-        duration (float): Current recording duration
-        audio_recorder (AudioRecorder): Audio recording handler
-        video_recorder (VideoRecorder): Video recording handler
+        recording (bool): Whether a recording is currently in progress
+        start_time (int): Current recording phase start timestamp
+        duration (float): Accumulated response duration across all parts in seconds
+        followup_applied (bool): Whether the followup protocol was triggered
+        audio_recorder (AudioRecorder): Audio recording handler (set before each phase)
+        video_recorder (VideoRecorder): Video recording handler (set before each phase)
         video_player (VideoPlayer): Video playback handler
         record_button (Button): Start recording button
         stop_button (Button): Stop recording button
-        replay_button (Button): Replay question video button
+        replay_button (Button): Replay video button
+        skip_button (Button or None): Skip button, present only for question 4
     """
     def __init__(self, screen, question_num, question_text, data_manager, selected_character):
         super().__init__(screen)
@@ -713,280 +746,594 @@ class InterviewScreen(BaseScreen):
         self.data_manager = data_manager
         self.selected_character = selected_character
         self.state = 'countdown' if question_num > 1 else 'preparation'
-        
-        # Archivos de salida
-        self.audio_file = f"data/{data_manager.participant_id}_{data_manager.timestamp}/audio/audio_Q{question_num:02d}.wav"
-        self.video_file = f"data/{data_manager.participant_id}_{data_manager.timestamp}/video/video_Q{question_num:02d}.avi"
-        
+
+        base_folder = f"data/{data_manager.participant_id}_{data_manager.timestamp}"
+
+        # Final output paths consumed by extract_features.py
+        self.audio_file = f"{base_folder}/audio/audio_Q{question_num:02d}.wav"
+        self.video_file = f"{base_folder}/video/video_Q{question_num:02d}.avi"
+
+        # Part files written during each recording phase.
+        # These are the only files written by the recorders; the final output
+        # paths are populated only by rename (no followup) or merge (followup).
+        self.part1_audio = f"{base_folder}/audio/audio_Q{question_num:02d}_part1.wav"
+        self.part1_video = f"{base_folder}/video/video_Q{question_num:02d}_part1.avi"
+        self.part2_audio = f"{base_folder}/audio/audio_Q{question_num:02d}_part2.wav"
+        self.part2_video = f"{base_folder}/video/video_Q{question_num:02d}_part2.avi"
+
         self.countdown = 3
         self.countdown_timer = pygame.time.get_ticks()
         self.recording = False
         self.start_time = 0
         self.duration = 0
-        
-        # Recorders
-        from recorders import AudioRecorder, VideoRecorder
-        self.audio_recorder = AudioRecorder(self.audio_file)
-        self.video_recorder = VideoRecorder(self.video_file)
-        
-        # Video player para mostrar pregunta
+        self.followup_applied = False
+
+        # Recorder instances are created fresh at the start of each recording
+        # phase to point at the correct part file path.
+        self.audio_recorder = None
+        self.video_recorder = None
+
         self.video_player = None
         if self.state == 'preparation':
-            self.setup_video_player()
-        
-        # Botones
-        # El botón de grabación se centra con respecto a la tarjeta de la pregunta
+            self.setup_video_player('question')
+
+        # Button layout
         button_y = int(SCREEN_HEIGHT * 0.75)
-        
-        # Para pregunta 4: dos botones lado a lado centrados
+
+        # Question 4 includes an OMITIR button alongside the record button
         if self.question_num == 4:
             button_width = 250
             button_height = 70
             spacing = 30
             center_x = int(SCREEN_WIDTH * 0.725)
-            
-            # Calcular posición para centrar ambos botones
             total_width = (button_width * 2) + spacing
             start_x = center_x - (total_width // 2)
-            
-            # Botón INICIAR GRABACIÓN a la izquierda
+
             self.record_button = Button(
-                start_x,
-                button_y,
-                button_width, button_height,
-                "INICIAR GRABACIÓN",
-                Typography.BODY_MEDIUM
-            )
-            
-            # Botón OMITIR a la derecha
+                start_x, button_y, button_width, button_height,
+                "INICIAR GRABACIÓN", Typography.BODY_MEDIUM)
             self.skip_button = Button(
-                start_x + button_width + spacing,
-                button_y,
-                button_width, button_height,
-                "OMITIR",
-                Typography.BODY_MEDIUM
-            )
+                start_x + button_width + spacing, button_y, button_width, button_height,
+                "OMITIR", Typography.BODY_MEDIUM)
         else:
-            # Para otras preguntas: solo botón de grabación
             self.record_button = Button(
-                int(SCREEN_WIDTH * 0.725) - 125,
-                button_y,
-                250, 70,
-                "INICIAR GRABACIÓN",
-                Typography.BODY_MEDIUM
-            )
+                int(SCREEN_WIDTH * 0.725) - 125, button_y, 250, 70,
+                "INICIAR GRABACIÓN", Typography.BODY_MEDIUM)
             self.skip_button = None
-        
-        self.stop_button = Button(SCREEN_WIDTH//2 - 100, int(SCREEN_HEIGHT * 0.75), 
-                                  200, 70, "TERMINAR", Typography.BODY_MEDIUM)
-        
+
+        self.stop_button = Button(
+            SCREEN_WIDTH // 2 - 100, int(SCREEN_HEIGHT * 0.75), 200, 70,
+            "TERMINAR", Typography.BODY_MEDIUM)
         self.replay_button = Button(
             int(SCREEN_WIDTH * 0.1) + int(SCREEN_WIDTH * 0.3) // 2 - 100,
             int(SCREEN_HEIGHT * 0.88),
             200, 50,
-            "Reproducir",
-            Typography.BODY_SMALL
-        )
-    
-    def setup_video_player(self):
-        """Configura el reproductor de video de la pregunta"""
+            "Reproducir", Typography.BODY_SMALL)
+
+    # ------------------------------------------------------------------
+    # Video player management
+    # ------------------------------------------------------------------
+
+    def setup_video_player(self, mode):
+        """
+        Configure the video player for the specified playback mode.
+
+        Stops and releases any existing player before creating a new instance
+        with the appropriate asset. Called at the start of the preparation
+        phase and at the start of the followup phase.
+
+        Args:
+            mode (str): Playback mode. Accepted values:
+                'question' - Load the question video for the current question number.
+                'followup' - Load the standardized followup prompt video.
+        """
+        if self.video_player:
+            self.video_player.stop()
+            self.video_player = None
+
         video_w = int(SCREEN_WIDTH * 0.3)
         video_h = int(SCREEN_HEIGHT * 0.7)
-        self.video_player = VideoPlayer(int(SCREEN_WIDTH * 0.1), int(SCREEN_HEIGHT * 0.15), video_w, video_h)
-        
-        video_key = f'q{self.question_num}'
-        video_path = Assets.CHARACTERS[self.selected_character]['videos'][video_key]
-        audio_path = Assets.CHARACTERS[self.selected_character]['audios'][video_key]
-        
-        if os.path.exists(video_path):
-            self.video_player.load_video(video_path, audio_path)
+        player = VideoPlayer(
+            int(SCREEN_WIDTH * 0.1), int(SCREEN_HEIGHT * 0.15), video_w, video_h)
+
+        if mode == 'question':
+            video_key = f'q{self.question_num}'
+            video_path = Assets.CHARACTERS[self.selected_character]['videos'][video_key]
+            audio_path = Assets.CHARACTERS[self.selected_character]['audios'][video_key]
+        elif mode == 'followup':
+            video_path = Assets.CHARACTERS[self.selected_character]['followup_video']
+            audio_path = Assets.CHARACTERS[self.selected_character]['followup_audio']
         else:
-            print(f"Advertencia: Video no encontrado: {video_path}")
+            print(f"setup_video_player: unknown mode '{mode}'.")
+            return
+
+        if os.path.exists(video_path):
+            player.load_video(video_path, audio_path)
+            self.video_player = player
+        else:
+            print(f"setup_video_player: asset not found: {video_path}. Continuing without video.")
             self.video_player = None
-    
+
+    # ------------------------------------------------------------------
+    # Recording phase: initial response
+    # ------------------------------------------------------------------
+
+    def start_recording(self):
+        """
+        Begin the initial participant response recording.
+
+        Creates fresh recorder instances targeting the part1 file paths,
+        transitions to the 'recording' state, and stops the question video.
+        """
+        from recorders import AudioRecorder, VideoRecorder
+
+        self.state = 'recording'
+        self.recording = True
+        self.start_time = pygame.time.get_ticks()
+
+        if self.video_player:
+            self.video_player.stop()
+
+        self.audio_recorder = AudioRecorder(self.part1_audio)
+        self.video_recorder = VideoRecorder(self.part1_video)
+        self.audio_recorder.start_recording()
+        self.video_recorder.start_recording()
+
+    def stop_initial_recording(self):
+        """
+        Stop the initial recording and evaluate response duration.
+
+        Stops both recorders and measures the duration. If the duration is
+        below Protocol.MIN_RESPONSE_DURATION, the followup protocol is
+        triggered and part1 files remain on disk pending a future merge.
+        Otherwise, part1 files are renamed to the final output paths and
+        the question is finalized.
+        """
+        self.recording = False
+        self.audio_recorder.stop_recording()
+        self.video_recorder.stop_recording()
+        self.duration = (pygame.time.get_ticks() - self.start_time) / 1000.0
+
+        if self.duration < Protocol.MIN_RESPONSE_DURATION:
+            print(
+                f"InterviewScreen Q{self.question_num}: initial duration {self.duration:.1f}s "
+                f"is below threshold ({Protocol.MIN_RESPONSE_DURATION}s). "
+                f"Triggering followup protocol."
+            )
+            self._enter_followup_state()
+        else:
+            self._promote_part1_to_final()
+            self._finalize_response(followup_applied=False)
+
+    def _promote_part1_to_final(self):
+        """
+        Rename part1 files to the final output paths.
+
+        Used when no followup was triggered. A rename avoids an unnecessary
+        read-write cycle and eliminates any risk of corruption from reading
+        a freshly written file.
+        """
+        for src, dst in (
+            (self.part1_audio, self.audio_file),
+            (self.part1_video, self.video_file),
+        ):
+            if os.path.exists(src):
+                try:
+                    if os.path.exists(dst):
+                        os.remove(dst)
+                    os.rename(src, dst)
+                except Exception as e:
+                    print(f"_promote_part1_to_final: could not rename {src} to {dst}: {e}")
+
+    # ------------------------------------------------------------------
+    # Recording phase: followup response
+    # ------------------------------------------------------------------
+
+    def _enter_followup_state(self):
+        """
+        Transition to the followup prompt state.
+
+        Loads the followup avatar video and sets the state to 'followup'.
+        Part1 files remain on disk until the merge phase completes.
+        """
+        self.followup_applied = True
+        self.setup_video_player('followup')
+        self.state = 'followup'
+
+    def start_followup_recording(self):
+        """
+        Begin the extended response recording after the followup prompt.
+
+        Creates fresh recorder instances targeting the part2 file paths
+        and transitions to the 'followup_recording' state.
+        """
+        from recorders import AudioRecorder, VideoRecorder
+
+        self.state = 'followup_recording'
+        self.recording = True
+        self.start_time = pygame.time.get_ticks()
+
+        if self.video_player:
+            self.video_player.stop()
+
+        self.audio_recorder = AudioRecorder(self.part2_audio)
+        self.video_recorder = VideoRecorder(self.part2_video)
+        self.audio_recorder.start_recording()
+        self.video_recorder.start_recording()
+
+    def stop_followup_recording(self):
+        """
+        Stop the followup recording and merge part1 and part2 into the final files.
+
+        Both part files are fully closed before any merge operation begins.
+        Part files are removed only if both audio and video merges succeed,
+        preserving them for manual recovery in the event of a failure.
+        """
+        from recorders import merge_audio_files, merge_video_files
+
+        self.recording = False
+        self.audio_recorder.stop_recording()
+        self.video_recorder.stop_recording()
+
+        extension_duration = (pygame.time.get_ticks() - self.start_time) / 1000.0
+        self.duration += extension_duration
+
+        # Merge part1 + part2 into the final output paths.
+        # Both source files are fully closed at this point.
+        audio_ok = merge_audio_files(self.part1_audio, self.part2_audio, self.audio_file)
+        if audio_ok:
+            print(f"InterviewScreen Q{self.question_num}: audio merged successfully.")
+        else:
+            print(
+                f"InterviewScreen Q{self.question_num}: audio merge failed. "
+                f"Part files preserved for recovery."
+            )
+
+        video_ok = merge_video_files(self.part1_video, self.part2_video, self.video_file)
+        if video_ok:
+            print(f"InterviewScreen Q{self.question_num}: video merged successfully.")
+        else:
+            print(
+                f"InterviewScreen Q{self.question_num}: video merge failed. "
+                f"Part files preserved for recovery."
+            )
+
+        if audio_ok and video_ok:
+            self._cleanup_part_files()
+        else:
+            print(
+                f"InterviewScreen Q{self.question_num}: one or more merges failed. "
+                f"Skipping cleanup to preserve recovery data."
+            )
+
+        self._finalize_response(followup_applied=True)
+
+    def _cleanup_part_files(self):
+        """
+        Delete all part files for the current question.
+
+        Called only after both audio and video merges have succeeded.
+        Missing files are silently ignored; other removal errors are logged
+        without raising so the session can continue normally.
+        """
+        for path in (self.part1_audio, self.part1_video,
+                     self.part2_audio, self.part2_video):
+            if os.path.exists(path):
+                try:
+                    os.remove(path)
+                except Exception as e:
+                    print(f"_cleanup_part_files: could not remove {path}: {e}")
+
+    # ------------------------------------------------------------------
+    # Common finalization
+    # ------------------------------------------------------------------
+
+    def _finalize_response(self, followup_applied):
+        """
+        Register the completed response with the data manager and show confirmation.
+
+        Common exit path for both the normal and followup recording flows.
+
+        Args:
+            followup_applied (bool): Whether the followup protocol was applied
+                for this question.
+        """
+        self.data_manager.add_interview_response(
+            self.question_num,
+            self.question_text,
+            self.duration,
+            f"audio/audio_Q{self.question_num:02d}.wav",
+            f"video/video_Q{self.question_num:02d}.avi",
+            followup_applied=followup_applied
+        )
+        self.state = 'completed'
+        self.show_completion_message()
+
+    def skip_question(self):
+        """
+        Skip question 4, which is designated as optional in the protocol.
+
+        Registers the question as omitted without triggering the followup
+        protocol. Only reachable when self.skip_button is not None, which
+        occurs exclusively for question 4.
+        """
+        if self.video_player:
+            self.video_player.stop()
+
+        self.data_manager.add_interview_response(
+            self.question_num,
+            self.question_text,
+            0,
+            "OMITIDA",
+            "OMITIDA",
+            followup_applied=False
+        )
+        self.state = 'completed'
+        self.running = False
+
+    def show_completion_message(self):
+        """Display the recording confirmation screen and exit the interview screen."""
+        progress = self.question_num / len(Questionnaires.INTERVIEW_QUESTIONS)
+        confirmation = InfoScreen(
+            self.screen,
+            "Grabación completada",
+            "Respuesta guardada con éxito",
+            "Tu respuesta ha sido registrada correctamente.",
+            "CONTINUAR",
+            progress=progress
+        )
+        confirmation.run()
+        self.running = False
+
+    # ------------------------------------------------------------------
+    # Event handling, update, and draw
+    # ------------------------------------------------------------------
+
     def handle_events(self):
         for event in pygame.event.get():
             if event.type == QUIT:
                 if self.video_player:
                     self.video_player.stop()
-                if self.recording:
+                if self.recording and self.audio_recorder:
                     self.audio_recorder.stop_recording()
                     self.video_recorder.stop_recording()
                 pygame.quit()
                 sys.exit()
-            
+
             if event.type == MOUSEBUTTONDOWN:
                 if self.state == 'preparation':
                     if self.replay_button.check_click(event.pos):
                         if self.video_player:
                             self.video_player.restart()
-                    
                     elif self.record_button.check_click(event.pos):
                         self.start_recording()
-                    
-                    # Manejo del botón Omitir (solo pregunta 4)
                     elif self.skip_button and self.skip_button.check_click(event.pos):
                         self.skip_question()
-                
+
                 elif self.state == 'recording':
                     if self.stop_button.check_click(event.pos):
-                        self.stop_recording()
-    
-    def start_recording(self):
-        """Inicia la grabación"""
-        self.state = 'recording'
-        self.recording = True
-        self.start_time = pygame.time.get_ticks()
-        if self.video_player:
-            self.video_player.stop()
-        self.audio_recorder.start_recording()
-        self.video_recorder.start_recording()
-    
-    def stop_recording(self):
-        """Detiene la grabación y guarda"""
-        self.recording = False
-        self.audio_recorder.stop_recording()
-        self.video_recorder.stop_recording()
-        
-        # Guardar información en data manager
-        self.data_manager.add_interview_response(
-            self.question_num, self.question_text, self.duration,
-            f"audio/audio_Q{self.question_num:02d}.wav",
-            f"video/video_Q{self.question_num:02d}.avi"
-        )
-        
-        self.state = 'completed'
-        self.show_completion_message()
-    
-    def skip_question(self):
-        """Omite la pregunta 4 (opcional)"""
-        if self.video_player:
-            self.video_player.stop()
-        
-        # Guardar información indicando que fue omitida
-        self.data_manager.add_interview_response(
-            self.question_num, self.question_text, 0,
-            "OMITIDA",
-            "OMITIDA"
-        )
-        
-        self.state = 'completed'
-        # Finalizar sin mostrar mensaje de confirmación
-        self.running = False
-    
-    def show_completion_message(self):
-        """Muestra mensaje de confirmación"""
-        progress = self.question_num / len(Questionnaires.INTERVIEW_QUESTIONS)
-        confirmation = InfoScreen(
-            self.screen, "Grabación completada", "Respuesta guardada con éxito",
-            "Tu respuesta ha sido registrada correctamente.", "CONTINUAR", progress=progress
-        )
-        confirmation.run()
-        self.running = False
-    
+                        self.stop_initial_recording()
+
+                elif self.state == 'followup':
+                    if self.replay_button.check_click(event.pos):
+                        if self.video_player:
+                            self.video_player.restart()
+                    elif self.record_button.check_click(event.pos):
+                        self.start_followup_recording()
+
+                elif self.state == 'followup_recording':
+                    if self.stop_button.check_click(event.pos):
+                        self.stop_followup_recording()
+
     def update(self):
         current_time = pygame.time.get_ticks()
-        
-        # Estado de countdown
+
         if self.state == 'countdown':
             if current_time - self.countdown_timer >= 1000:
                 self.countdown -= 1
                 self.countdown_timer = current_time
                 if self.countdown <= 0:
                     self.state = 'preparation'
-                    self.setup_video_player()
-        
-        # Estado de preparación
+                    self.setup_video_player('question')
+
         elif self.state == 'preparation':
             if self.video_player:
                 self.video_player.update()
             self.record_button.check_hover(pygame.mouse.get_pos())
             self.replay_button.check_hover(pygame.mouse.get_pos())
             if self.skip_button:
-                self.skip_button.check_hover(pygame.mouse.get_pos())  
-        
-        # Estado de grabación
+                self.skip_button.check_hover(pygame.mouse.get_pos())
+
         elif self.state == 'recording':
             self.duration = (current_time - self.start_time) / 1000.0
             self.stop_button.check_hover(pygame.mouse.get_pos())
-            
-            # Auto-stop después de 1 hora
             if self.duration >= 3600:
-                self.stop_recording()
-    
+                self.stop_initial_recording()
+
+        elif self.state == 'followup':
+            if self.video_player:
+                self.video_player.update()
+            self.record_button.check_hover(pygame.mouse.get_pos())
+            self.replay_button.check_hover(pygame.mouse.get_pos())
+
+        elif self.state == 'followup_recording':
+            current_extension = (current_time - self.start_time) / 1000.0
+            self.stop_button.check_hover(pygame.mouse.get_pos())
+            if current_extension >= 3600:
+                self.stop_followup_recording()
+
     def draw(self):
         self.screen.fill(Colors.BACKGROUND)
-        
+
         if self.state == 'countdown':
             self.draw_countdown()
         elif self.state == 'preparation':
             self.draw_preparation()
         elif self.state == 'recording':
             self.draw_recording()
-    
+        elif self.state == 'followup':
+            self.draw_followup()
+        elif self.state == 'followup_recording':
+            self.draw_followup_recording()
+
     def draw_countdown(self):
-        """Dibuja pantalla de cuenta regresiva"""
-        draw_text(self.screen, f"Preparando pregunta {self.question_num}...", 
-                 (SCREEN_WIDTH//2, SCREEN_HEIGHT//2 - 30), 
-                 Typography.HEADING, Colors.TEXT_DARK, True, True)
-        draw_text(self.screen, f"{self.countdown}", 
-                 (SCREEN_WIDTH//2, SCREEN_HEIGHT//2 + 30), 
-                 Typography.TITLE, Colors.PRIMARY, True, True)
-    
+        """Render the pre-question countdown screen."""
+        draw_text(self.screen, f"Preparando pregunta {self.question_num}...",
+                  (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 30),
+                  Typography.HEADING, Colors.TEXT_DARK, True, True)
+        draw_text(self.screen, f"{self.countdown}",
+                  (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 30),
+                  Typography.TITLE, Colors.PRIMARY, True, True)
+
     def draw_preparation(self):
-        """Dibuja pantalla de preparación con video"""
+        """
+        Render the question preparation screen.
+
+        Displays the question video on the left panel and the question text
+        in a card on the right panel, with the record button and, for
+        question 4, the skip button.
+        """
         if self.video_player:
             self.video_player.draw(self.screen)
-            
             if self.video_player.has_ended or not self.video_player.playing:
                 self.replay_button.draw(self.screen)
-        
-        # Card con la pregunta
+
         card_w = int(SCREEN_WIDTH * 0.45)
         card_h = int(SCREEN_HEIGHT * 0.5)
-        card_rect = draw_card(self.screen, int(SCREEN_WIDTH * 0.5), int(SCREEN_HEIGHT * 0.2), card_w, card_h)
-        
+        card_rect = draw_card(self.screen, int(SCREEN_WIDTH * 0.5),
+                              int(SCREEN_HEIGHT * 0.2), card_w, card_h)
+
         content_x = int(SCREEN_WIDTH * 0.725)
         y_pos = card_rect.y + 40
-        
-        draw_text(self.screen, f"Pregunta {self.question_num}", (content_x, y_pos), 
-                 Typography.TITLE, Colors.PRIMARY, True, True)
+
+        draw_text(self.screen, f"Pregunta {self.question_num}", (content_x, y_pos),
+                  Typography.TITLE, Colors.PRIMARY, True, True)
         y_pos += Typography.TITLE + 30
-        
-        draw_multiline_text(self.screen, self.question_text, (content_x, y_pos), 
-                          Typography.BODY_MEDIUM, card_w - 60, Colors.TEXT_DARK, False, True)
-        
+
+        y_after_question = draw_multiline_text(self.screen, self.question_text, (content_x, y_pos),
+                            Typography.BODY_MEDIUM, card_w - 60,
+                            Colors.TEXT_DARK, False, True)
+
+        # For Q4 only: show the OMITIR hint in the preparation state
+        if self.question_num == 4:
+            hint = "Si no deseas agregar nada más, puedes presionar el botón 'OMITIR'"
+            draw_multiline_text(self.screen, hint,
+                                (content_x, y_after_question + 15),
+                                Typography.BODY_SMALL, card_w - 60,
+                                Colors.TEXT_LIGHT, False, True)
+
         self.record_button.draw(self.screen)
-        
-        # Dibujar botón Omitir solo para la pregunta 4
+
         if self.skip_button:
             self.skip_button.draw(self.screen)
-    
+
     def draw_recording(self):
-        """Dibuja pantalla durante grabación"""
+        """Render the active initial recording screen with blinking indicator and timer."""
         card_w = int(SCREEN_WIDTH * 0.6)
         card_h = int(SCREEN_HEIGHT * 0.5)
-        card_rect = draw_card(self.screen, (SCREEN_WIDTH - card_w)//2, int(SCREEN_HEIGHT * 0.15), card_w, card_h)
-        
-        # Título
-        draw_text(self.screen, f"Pregunta {self.question_num}", (SCREEN_WIDTH//2, card_rect.y + 40), 
-                 Typography.TITLE, Colors.PRIMARY, True, True)
-        
-        # Pregunta
-        draw_multiline_text(self.screen, self.question_text, (SCREEN_WIDTH//2, card_rect.y + 100), 
-                          Typography.BODY_MEDIUM, card_w - 80, Colors.TEXT_DARK, False, True)
-        
-        # Indicador de grabación (parpadeante)
+        card_rect = draw_card(self.screen, (SCREEN_WIDTH - card_w) // 2,
+                              int(SCREEN_HEIGHT * 0.15), card_w, card_h)
+
+        draw_text(self.screen, f"Pregunta {self.question_num}",
+                  (SCREEN_WIDTH // 2, card_rect.y + 40),
+                  Typography.TITLE, Colors.PRIMARY, True, True)
+
+        draw_multiline_text(self.screen, self.question_text,
+                            (SCREEN_WIDTH // 2, card_rect.y + 100),
+                            Typography.BODY_MEDIUM, card_w - 80,
+                            Colors.TEXT_DARK, False, True)
+
         blink = int(pygame.time.get_ticks() / 500) % 2 == 0
         record_color = Colors.SUCCESS if blink else (128, 204, 153)
-        draw_text(self.screen, "● GRABANDO", (SCREEN_WIDTH//2, card_rect.bottom - 120), 
-                 Typography.BODY_LARGE, record_color, True, True)
-        
-        # Timer
+        draw_text(self.screen, "GRABANDO",
+                  (SCREEN_WIDTH // 2, card_rect.bottom - 120),
+                  Typography.BODY_LARGE, record_color, True, True)
+
         minutes = int(self.duration) // 60
         seconds = int(self.duration) % 60
-        draw_text(self.screen, f"{minutes:02d}:{seconds:02d}", (SCREEN_WIDTH//2, card_rect.bottom - 70), 
-                 Typography.HEADING, Colors.TEXT_DARK, True, True)
-        
-        # Botón terminar
+        draw_text(self.screen, f"{minutes:02d}:{seconds:02d}",
+                  (SCREEN_WIDTH // 2, card_rect.bottom - 70),
+                  Typography.HEADING, Colors.TEXT_DARK, True, True)
+
+        self.stop_button.draw(self.screen)
+
+    def draw_followup(self):
+        """
+        Render the followup prompt screen.
+
+        Mirrors the layout of draw_preparation(): avatar video on the left,
+        question card on the right. The card is taller than the preparation
+        card to accommodate both the original question text and the followup
+        prompt, which are separated by a thin divider line inside the card.
+        """
+        if self.video_player:
+            self.video_player.draw(self.screen)
+            if self.video_player.has_ended or not self.video_player.playing:
+                self.replay_button.draw(self.screen)
+
+        card_w = int(SCREEN_WIDTH * 0.45)
+        card_h = int(SCREEN_HEIGHT * 0.5)
+        card_rect = draw_card(self.screen, int(SCREEN_WIDTH * 0.5),
+                              int(SCREEN_HEIGHT * 0.2), card_w, card_h)
+
+        content_x = int(SCREEN_WIDTH * 0.725)
+        y_pos = card_rect.y + 40
+
+        draw_text(self.screen, f"Pregunta {self.question_num}", (content_x, y_pos),
+                  Typography.TITLE, Colors.PRIMARY, True, True)
+        y_pos += Typography.TITLE + 40
+
+        draw_multiline_text(self.screen, Protocol.FOLLOWUP_PROMPT_TEXT,
+                            (content_x, y_pos),
+                            Typography.BODY_MEDIUM, card_w - 60,
+                            Colors.PRIMARY, False, True)
+
+        # In followup state the skip button is never shown, so center the
+        # record button regardless of question number.
+        btn = self.record_button
+        centered_x = int(SCREEN_WIDTH * 0.725) - btn.rect.width // 2
+        original_x = btn.rect.x
+        btn.rect.x = centered_x
+        btn.draw(self.screen)
+        btn.rect.x = original_x
+
+    def draw_followup_recording(self):
+        """
+        Render the active followup recording screen.
+
+        Identical layout to draw_recording() but the title indicates this is
+        the continuation phase so researchers can distinguish it in observations.
+        The timer displays the total accumulated duration including the initial
+        response.
+        """
+        card_w = int(SCREEN_WIDTH * 0.6)
+        card_h = int(SCREEN_HEIGHT * 0.5)
+        card_rect = draw_card(self.screen, (SCREEN_WIDTH - card_w) // 2,
+                              int(SCREEN_HEIGHT * 0.15), card_w, card_h)
+
+        draw_text(self.screen, f"Pregunta {self.question_num} - Continuación",
+                  (SCREEN_WIDTH // 2, card_rect.y + 40),
+                  Typography.TITLE, Colors.PRIMARY, True, True)
+
+        draw_multiline_text(self.screen, self.question_text,
+                            (SCREEN_WIDTH // 2, card_rect.y + 100),
+                            Typography.BODY_MEDIUM, card_w - 80,
+                            Colors.TEXT_DARK, False, True)
+
+        blink = int(pygame.time.get_ticks() / 500) % 2 == 0
+        record_color = Colors.SUCCESS if blink else (128, 204, 153)
+        draw_text(self.screen, "GRABANDO",
+                  (SCREEN_WIDTH // 2, card_rect.bottom - 120),
+                  Typography.BODY_LARGE, record_color, True, True)
+
+        # Total duration: initial part already stored in self.duration plus the
+        # current extension measured from start_time of this recording phase.
+        current_extension = (pygame.time.get_ticks() - self.start_time) / 1000.0
+        total_duration = self.duration + current_extension
+        minutes = int(total_duration) // 60
+        seconds = int(total_duration) % 60
+        draw_text(self.screen, f"{minutes:02d}:{seconds:02d}",
+                  (SCREEN_WIDTH // 2, card_rect.bottom - 70),
+                  Typography.HEADING, Colors.TEXT_DARK, True, True)
+
         self.stop_button.draw(self.screen)
