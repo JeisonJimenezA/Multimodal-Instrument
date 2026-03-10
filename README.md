@@ -34,43 +34,54 @@ Data Collection (main.py)  →  Raw Files (WAV + AVI + XLSX)  →  Feature Extra
 ### Module Architecture
 
 ```mermaid
-graph TB
-    subgraph Phase1[PHASE 1: Data Collection]
-        Main[main.py]
-        Screens[screens.py]
-        Components[components.py]
-        Config[config.py]
-        DataMgr[data_manager.py]
-        Recorders[recorders.py]
-    end
-
-    subgraph Phase2[PHASE 2: Feature Extraction]
-        Extract[extract_features.py]
-        OF[openface_parallel.py]
-        OS[opensmile_extractor.py]
-        W2V[wav2vec_extractor.py]
-        WSP[whisper_extractor.py]
-        MEL[mel_spectrogram.py]
-        SYNC[feature_synchronizer.py]
+graph LR
+    subgraph Phase1[PHASE 1 · Data Collection]
+        direction TB
+        Main[main.py] --> Screens[screens.py]
+        Main --> DataMgr[data_manager.py]
+        Screens --> Components[components.py]
+        Screens --> Config[config.py]
+        Screens --> Recorders[recorders.py]
     end
 
     subgraph Storage[Data Storage]
-        Raw[audio/ + video/\nWAV + AVI]
-        Feat[features/\nCSV + NPY + PNG]
-        Excel[datos_experimento_*.xlsx]
+        direction TB
+        Raw[audio/ + video/]
+        Excel[.xlsx report]
     end
 
-    Main --> Screens
-    Screens --> Components
-    Screens --> Config
-    Screens --> Recorders
-    Main --> DataMgr
-    DataMgr --> Excel
-    Recorders --> Raw
+    subgraph Phase2[PHASE 2 · Feature Extraction]
+        direction TB
+        Extract[extract_features.py]
+        subgraph Required[Required]
+            OF[openface_parallel]
+            OS[opensmile_extractor]
+        end
+        subgraph Default[Enabled by default]
+            WSP[whisper_extractor]
+            SYNC[feature_synchronizer]
+        end
+        subgraph Optional[Optional]
+            W2V[wav2vec_extractor]
+            MEL[mel_spectrogram]
+        end
+        Extract --> Required & Default & Optional
+    end
 
+    subgraph Feat[Extracted Features]
+        direction TB
+        FVideo[features/video/]
+        FAudio[features/audio/]
+        FTrans[features/transcription/]
+        FSync[features/synchronized/]
+    end
+
+    Recorders --> Raw
+    DataMgr --> Excel
     Raw --> Extract
-    Extract --> OF & OS & W2V & WSP & MEL & SYNC
-    OF & OS & W2V & WSP & MEL & SYNC --> Feat
+    Required --> FVideo & FAudio
+    Default --> FTrans & FSync
+    Optional --> FAudio
 ```
 
 ---
@@ -268,5 +279,7 @@ Edit `config.py` to modify:
 
 ## Contact
 
-**Universidad Tecnológica de Bolívar** · VerbaNex AI Research Group  
-Cartagena, Colombia · jalvear@utb.edu.co
+**Universidad Tecnológica de Bolívar** 
+VerbaNex AI Research Group  
+Cartagena, Colombia 
+jalvear@utb.edu.co
