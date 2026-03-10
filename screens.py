@@ -60,15 +60,15 @@ class BaseScreen:
         self.result = None
 
     def handle_events(self):
-        """Event handling - override in subclasses."""
+        """Handle mouse click events for character selection."""
         pass
 
     def update(self):
-        """State update logic - override in subclasses."""
+        """No state update required for this screen."""
         pass
 
     def draw(self):
-        """Rendering logic - override in subclasses."""
+        """Render character images with hover effects and selection prompt."""
         pass
 
     def run(self):

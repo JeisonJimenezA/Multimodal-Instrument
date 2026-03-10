@@ -555,20 +555,29 @@ def draw_text(screen, text, pos, font_size, color=Colors.TEXT_DARK, bold=False, 
 
 def draw_multiline_text(screen, text, start_pos, font_size, max_width, 
                        color=Colors.TEXT_DARK, bold=False, center_x=False):
-    """Draws text with automatic line breaks while respecting manual \n breaks.
     
+    """Draw multiline text with automatic word-wrap and explicit newline support.
+
+    Splits text on newline characters first, then wraps each paragraph to fit
+    within max_width. Blank lines are inserted between paragraphs.
+
     Args:
-        text (str): The text to draw
-        surface (pygame.Surface): Surface to draw on
-        rect (pygame.Rect): Rectangle defining the text area
-        font (pygame.font.Font): Font to use for rendering
-        color (tuple): RGB color tuple for the text
-        aa (bool): Whether to use anti-aliasing
-        bkg (tuple, optional): Background color. None for transparent.
-    
+        screen (pygame.Surface): Surface to draw on.
+        text (str): Text to render. Use '\\n' for explicit line breaks.
+        start_pos (tuple): (x, y) coordinates for the top of the text block.
+            If center_x is True, x is treated as the horizontal center.
+        font_size (int): Font size in pixels.
+        max_width (int): Maximum line width in pixels before wrapping.
+        color (tuple, optional): RGB color tuple. Defaults to Colors.TEXT_DARK.
+        bold (bool, optional): Whether to render in bold. Defaults to False.
+        center_x (bool, optional): Whether to center each line horizontally.
+            Defaults to False.
+
     Returns:
-        list: List of rendered text lines
+        int: The y-coordinate immediately below the last rendered line,
+            useful for positioning elements after the text block.
     """
+    
     font = pygame.font.SysFont('Arial', font_size, bold=bold)
     # Primero dividimos por saltos de línea explícitos
     paragraphs = text.split('\n')
