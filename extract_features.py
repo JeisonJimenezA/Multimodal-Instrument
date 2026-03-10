@@ -15,7 +15,7 @@ The pipeline:
 
 Author: Jeison Jimenez
 Date: October 2025
-Modified: Parallel processing version (FIXED v3 - Optional 4th recording)
+Modified: Parallel processing version (FIXED v3 - Optional 4th recording)    
 """
 
 import os

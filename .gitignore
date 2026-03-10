@@ -55,6 +55,7 @@ data/*.xlsx
 .DS_Store
 Thumbs.db
 desktop.ini
+*.bat
 
 # Logs y archivos temporales
 *.log

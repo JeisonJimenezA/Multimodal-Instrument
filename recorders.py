@@ -274,70 +274,93 @@ def merge_video_files(primary_path, extension_path, output_path, fps=30.0):
     """
     Concatenate two AVI video files into a single output file.
 
-    This function is used by the short-response standardization protocol to
-    merge the participant's initial response video with their extended response
-    video into a single continuous file. Both input videos are decoded frame by
-    frame and re-encoded into the output file using the XVID codec.
-
-    The output resolution is derived from the primary video file. Frames from
-    the extension file are resized to match if necessary, ensuring a consistent
-    output regardless of minor resolution discrepancies.
+    Uses ffmpeg's concat demuxer with stream copy mode (-c copy). A temporary
+    text file listing both input paths is created alongside the output file
+    and removed after the operation regardless of success or failure.
 
     Args:
         primary_path (str): Path to the first AVI file (original response).
-            This file must exist and be a valid video file readable by OpenCV.
+            This file must exist and be a valid video file.
         extension_path (str): Path to the second AVI file (extended response).
-            This file must exist and be a valid video file readable by OpenCV.
+            This file must exist and be a valid video file.
         output_path (str): Destination path for the merged AVI file.
             If a file already exists at this path, it will be overwritten.
-        fps (float, optional): Frame rate for the output video. Defaults to 30.0.
-            Should match the frame rate used during recording.
+        fps (float, optional): Unused. Kept for API compatibility.
 
     Returns:
         bool: True if the merge completed successfully, False if an error
             occurred. On failure, a descriptive message is printed to stdout.
 
     Notes:
-        The caller is responsible for deleting the temporary extension file
+        The caller is responsible for deleting the temporary part files
         after a successful merge if cleanup is required.
+
+        Requires: pip install imageio-ffmpeg
     """
+    import subprocess
+    import imageio_ffmpeg
+
+    # Validate inputs before invoking ffmpeg
+    if not os.path.exists(primary_path):
+        print(f"merge_video_files: primary file not found: {primary_path}")
+        return False
+    if not os.path.exists(extension_path):
+        print(f"merge_video_files: extension file not found: {extension_path}")
+        return False
+
+    # Build the concat list file that ffmpeg's concat demuxer expects.
+    # Each line must use the exact format:  file '<absolute_path>'
+    # Absolute paths avoid any ambiguity with the working directory.
+    concat_list_path = output_path + "_concat_list.txt"
     try:
-        cap1 = cv2.VideoCapture(primary_path)
-        cap2 = cv2.VideoCapture(extension_path)
+        abs_primary   = os.path.abspath(primary_path)
+        abs_extension = os.path.abspath(extension_path)
+        with open(concat_list_path, "w", encoding="utf-8") as f:
+            f.write(f"file '{abs_primary}'\n")
+            f.write(f"file '{abs_extension}'\n")
+    except Exception as e:
+        print(f"merge_video_files: could not write concat list: {e}")
+        return False
 
-        if not cap1.isOpened():
-            print(f"merge_video_files: cannot open primary video: {primary_path}")
-            cap1.release()
-            cap2.release()
+    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+
+    # -f concat        : use the concat demuxer to read the list file
+    # -safe 0          : allow absolute paths in the list file
+    # -i               : input is the concat list
+    # -c copy          : stream copy — no decoding or re-encoding
+    # -y               : overwrite output without prompting
+    cmd = [
+        ffmpeg_exe,
+        "-f", "concat",
+        "-safe", "0",
+        "-i", concat_list_path,
+        "-c", "copy",
+        "-y",
+        output_path,
+    ]
+
+    try:
+        result = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        if result.returncode != 0:
+            error_msg = result.stderr.decode("utf-8", errors="replace")
+            print(f"merge_video_files: ffmpeg exited with code {result.returncode}:\n{error_msg}")
             return False
 
-        if not cap2.isOpened():
-            print(f"merge_video_files: cannot open extension video: {extension_path}")
-            cap1.release()
-            cap2.release()
-            return False
-
-        width  = int(cap1.get(cv2.CAP_PROP_FRAME_WIDTH))
-        height = int(cap1.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        fourcc = cv2.VideoWriter_fourcc(*'XVID')
-        out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
-
-        # Write all frames from the primary recording
-        for cap in (cap1, cap2):
-            while True:
-                ret, frame = cap.read()
-                if not ret:
-                    break
-                # Resize extension frames if they differ from the primary resolution
-                if frame.shape[1] != width or frame.shape[0] != height:
-                    frame = cv2.resize(frame, (width, height))
-                out.write(frame)
-
-        cap1.release()
-        cap2.release()
-        out.release()
+        print(f"merge_video_files: merge completed successfully → {output_path}")
         return True
 
     except Exception as e:
-        print(f"merge_video_files: error during merge: {e}")
+        print(f"merge_video_files: error invoking ffmpeg: {e}")
         return False
+
+    finally:
+        # Always remove the temporary concat list, whether or not the merge succeeded
+        if os.path.exists(concat_list_path):
+            try:
+                os.remove(concat_list_path)
+            except Exception as e:
+                print(f"merge_video_files: could not remove concat list {concat_list_path}: {e}")

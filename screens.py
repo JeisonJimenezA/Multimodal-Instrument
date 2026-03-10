@@ -81,6 +81,83 @@ class BaseScreen:
             self.clock.tick(FPS)
         return self.result
 
+class DeviceErrorScreen(BaseScreen):
+    """
+    Screen displayed when a required hardware device is not detected.
+
+    Informs the encuestador which device failed detection, instructs them
+    to verify connections, and closes the application on confirmation.
+
+    Args:
+        screen (pygame.Surface): The main display surface.
+        missing_devices (list): Names of undetected devices, e.g.
+            ['Cámara', 'Micrófono'].
+    """
+    def __init__(self, screen, missing_devices):
+        super().__init__(screen)
+        self.missing_devices = missing_devices
+        center_x = SCREEN_WIDTH // 2
+        self.accept_button = Button(
+            center_x - 100, int(SCREEN_HEIGHT * 0.72),
+            200, 60, "ACEPTAR", Typography.BODY_MEDIUM
+        )
+
+    def handle_events(self):
+        for event in pygame.event.get():
+            if event.type == QUIT:
+                pygame.quit()
+                sys.exit()
+            if event.type == MOUSEBUTTONDOWN:
+                if self.accept_button.check_click(event.pos):
+                    pygame.quit()
+                    sys.exit()
+
+    def update(self):
+        self.accept_button.check_hover(pygame.mouse.get_pos())
+
+    def draw(self):
+        self.screen.fill(Colors.BACKGROUND)
+        center_x = SCREEN_WIDTH // 2
+
+        card_w = int(SCREEN_WIDTH * 0.5)
+        card_h = int(SCREEN_HEIGHT * 0.55)
+        card_rect = draw_card(
+            self.screen,
+            center_x - card_w // 2,
+            int(SCREEN_HEIGHT * 0.15),
+            card_w, card_h
+        )
+
+        y_pos = card_rect.y + 45
+
+        draw_text(
+            self.screen, "Error de Dispositivo",
+            (center_x, y_pos),
+            Typography.TITLE, Colors.PRIMARY, True, True
+        )
+        y_pos += Typography.TITLE + 30
+
+        device_text = "No se detectó: " + ", ".join(self.missing_devices)
+        draw_multiline_text(
+            self.screen, device_text,
+            (center_x, y_pos),
+            Typography.BODY_LARGE, card_w - 80,
+            (191, 43, 43), True, True
+        )
+        y_pos += Typography.BODY_LARGE * 3
+
+        instruction = (
+            "Por favor verifica que los dispositivos estén correctamente\n"
+            "conectados y vuelve a iniciar el programa."
+        )
+        draw_multiline_text(
+            self.screen, instruction,
+            (center_x, y_pos),
+            Typography.BODY_MEDIUM, card_w - 80,
+            Colors.TEXT_DARK, False, True
+        )
+
+        self.accept_button.draw(self.screen)
 
 class DemographicScreen(BaseScreen):
     """
@@ -129,6 +206,7 @@ class DemographicScreen(BaseScreen):
 
         self.cursor_visible = True
         self.cursor_timer = 0
+        self.age_error = ""
 
     def handle_events(self):
         current_time = pygame.time.get_ticks()
@@ -146,13 +224,18 @@ class DemographicScreen(BaseScreen):
                 self.input_active = self.input_rect.collidepoint(event.pos)
 
                 if self.continue_button.check_click(event.pos) and self.current_input.strip():
-                    self.result = {
-                        'Edad': self.current_input.strip(),
-                        'Sexo': self.gender_options[self.selected_gender],
-                        'Programa': self.program_options[self.selected_program],
-                        'Semestre': self.semester_options[self.selected_semester]
-                    }
-                    self.running = False
+                    age = int(self.current_input.strip())
+                    if 15 <= age <= 99:
+                        self.result = {
+                            'Edad': self.current_input.strip(),
+                            'Sexo': self.gender_options[self.selected_gender],
+                            'Programa': self.program_options[self.selected_program],
+                            'Semestre': self.semester_options[self.selected_semester]
+                        }
+                        self.running = False
+                    else:
+                        self.age_error = "Por favor ingresa una edad entre 15 y 99 años"
+                        self.current_input = ""
 
                 center_x = SCREEN_WIDTH // 2
                 if self.gender_rect.collidepoint(event.pos):
@@ -168,10 +251,12 @@ class DemographicScreen(BaseScreen):
             if event.type == KEYDOWN and self.input_active:
                 if event.key == K_BACKSPACE:
                     self.current_input = self.current_input[:-1]
+                    self.age_error = ""
                 elif event.key == K_RETURN:
                     self.input_active = False
                 elif event.unicode.isdigit():
                     self.current_input += event.unicode
+                    self.age_error = ""
 
     def update(self):
         self.continue_button.check_hover(pygame.mouse.get_pos())
@@ -187,6 +272,12 @@ class DemographicScreen(BaseScreen):
 
         self._draw_input_field(self.input_rect, "Edad:", self.current_input,
                                self.input_active, self.cursor_visible)
+
+        if self.age_error:
+            draw_text(self.screen, self.age_error,
+                      (self.input_rect.centerx, self.input_rect.bottom + 8),
+                      Typography.BODY_SMALL, (191, 43, 43), False, True)
+
         self._draw_selector(self.gender_rect, "Sexo:", self.gender_options[self.selected_gender])
         self._draw_selector(self.program_rect, "Programa:", self.program_options[self.selected_program])
         self._draw_selector(self.semester_rect, "Semestre:", self.semester_options[self.selected_semester])
@@ -421,21 +512,26 @@ class InfoScreen(BaseScreen):
                 if video_type == 'intro':
                     video_path = Assets.CHARACTERS[selected_character]['intro_video']
                     audio_path = Assets.CHARACTERS[selected_character]['intro_audio']
+                    srt_path   = Assets.CHARACTERS[selected_character]['intro_srt']
                 elif video_type == 'formularios':
                     video_path = Assets.CHARACTERS[selected_character]['formularios_video']
                     audio_path = Assets.CHARACTERS[selected_character]['formularios_audio']
+                    srt_path   = Assets.CHARACTERS[selected_character]['formularios_srt']
                 elif video_type == 'intro_cuestionarios':
                     video_path = Assets.CHARACTERS[selected_character]['intro_cuestionarios_video']
                     audio_path = Assets.CHARACTERS[selected_character]['intro_cuestionarios_audio']
+                    srt_path   = Assets.CHARACTERS[selected_character]['intro_cuestionarios_srt']
                 elif video_type == 'intro_entrevista':
                     video_path = Assets.CHARACTERS[selected_character]['intro_entrevista_video']
                     audio_path = Assets.CHARACTERS[selected_character]['intro_entrevista_audio']
+                    srt_path   = Assets.CHARACTERS[selected_character]['intro_entrevista_srt']
                 elif video_type == 'question' and video_key:
                     video_path = Assets.CHARACTERS[selected_character]['videos'][video_key]
                     audio_path = Assets.CHARACTERS[selected_character]['audios'][video_key]
+                    srt_path   = Assets.CHARACTERS[selected_character]['srts'][video_key]
 
                 if video_path and os.path.exists(video_path):
-                    self.video_player.load_video(video_path, audio_path)
+                    self.video_player.load_video(video_path, audio_path, srt_path)
                 else:
                     print(f"InfoScreen: video not found at {video_path}. Continuing without video.")
                     self.video_player = None
@@ -455,6 +551,10 @@ class InfoScreen(BaseScreen):
             self.replay_button = Button(replay_x, replay_y, 200, 50,
                                         "Reproducir", Typography.BODY_SMALL)
 
+        # Buttons are locked until the avatar video finishes for the first time.
+        # If there is no video, unlock immediately.
+        self.buttons_unlocked = self.video_player is None
+
     def handle_events(self):
         for event in pygame.event.get():
             if event.type == QUIT:
@@ -464,7 +564,7 @@ class InfoScreen(BaseScreen):
                 sys.exit()
 
             if event.type == MOUSEBUTTONDOWN:
-                if self.button.check_click(event.pos):
+                if self.buttons_unlocked and self.button.check_click(event.pos):
                     if self.video_player:
                         self.video_player.stop()
                     self.running = False
@@ -476,8 +576,11 @@ class InfoScreen(BaseScreen):
     def update(self):
         if self.video_player:
             self.video_player.update()
+            if self.video_player.has_ended and not self.buttons_unlocked:
+                self.buttons_unlocked = True
 
-        self.button.check_hover(pygame.mouse.get_pos())
+        if self.buttons_unlocked:
+            self.button.check_hover(pygame.mouse.get_pos())
 
         if self.replay_button:
             self.replay_button.check_hover(pygame.mouse.get_pos())
@@ -523,7 +626,8 @@ class InfoScreen(BaseScreen):
             progress_bar.update(self.progress)
             progress_bar.draw(self.screen)
 
-        self.button.draw(self.screen)
+        if self.buttons_unlocked:
+            self.button.draw(self.screen)
 
 
 class QuestionnaireScreen(BaseScreen):
@@ -810,6 +914,9 @@ class InterviewScreen(BaseScreen):
             200, 50,
             "Reproducir", Typography.BODY_SMALL)
 
+        # Buttons are locked until the question video finishes for the first time.
+        self.buttons_unlocked = False
+
     # ------------------------------------------------------------------
     # Video player management
     # ------------------------------------------------------------------
@@ -837,18 +944,20 @@ class InterviewScreen(BaseScreen):
             int(SCREEN_WIDTH * 0.1), int(SCREEN_HEIGHT * 0.15), video_w, video_h)
 
         if mode == 'question':
-            video_key = f'q{self.question_num}'
+            video_key  = f'q{self.question_num}'
             video_path = Assets.CHARACTERS[self.selected_character]['videos'][video_key]
             audio_path = Assets.CHARACTERS[self.selected_character]['audios'][video_key]
+            srt_path   = Assets.CHARACTERS[self.selected_character]['srts'][video_key]
         elif mode == 'followup':
             video_path = Assets.CHARACTERS[self.selected_character]['followup_video']
             audio_path = Assets.CHARACTERS[self.selected_character]['followup_audio']
+            srt_path   = Assets.CHARACTERS[self.selected_character]['followup_srt']
         else:
             print(f"setup_video_player: unknown mode '{mode}'.")
             return
 
         if os.path.exists(video_path):
-            player.load_video(video_path, audio_path)
+            player.load_video(video_path, audio_path, srt_path)
             self.video_player = player
         else:
             print(f"setup_video_player: asset not found: {video_path}. Continuing without video.")
@@ -937,6 +1046,7 @@ class InterviewScreen(BaseScreen):
         Part1 files remain on disk until the merge phase completes.
         """
         self.followup_applied = True
+        self.buttons_unlocked = False  # Lock again until followup video finishes
         self.setup_video_player('followup')
         self.state = 'followup'
 
@@ -963,12 +1073,15 @@ class InterviewScreen(BaseScreen):
 
     def stop_followup_recording(self):
         """
-        Stop the followup recording and merge part1 and part2 into the final files.
+        Stop the followup recording, launch the merge in a background thread,
+        and finalize the response immediately without waiting for the merge.
 
-        Both part files are fully closed before any merge operation begins.
-        Part files are removed only if both audio and video merges succeed,
-        preserving them for manual recovery in the event of a failure.
+        Both recorders are fully stopped before the merge thread is started,
+        ensuring all part files are closed and flushed to disk. The merge runs
+        concurrently while the session advances to the next screen. Part files
+        are removed by the background thread only if both merges succeed.
         """
+        import threading
         from recorders import merge_audio_files, merge_video_files
 
         self.recording = False
@@ -978,33 +1091,50 @@ class InterviewScreen(BaseScreen):
         extension_duration = (pygame.time.get_ticks() - self.start_time) / 1000.0
         self.duration += extension_duration
 
-        # Merge part1 + part2 into the final output paths.
-        # Both source files are fully closed at this point.
-        audio_ok = merge_audio_files(self.part1_audio, self.part2_audio, self.audio_file)
-        if audio_ok:
-            print(f"InterviewScreen Q{self.question_num}: audio merged successfully.")
-        else:
-            print(
-                f"InterviewScreen Q{self.question_num}: audio merge failed. "
-                f"Part files preserved for recovery."
-            )
+        # Capture all paths in local variables so the thread does not depend
+        # on the InterviewScreen instance remaining alive.
+        q_num        = self.question_num
+        part1_audio  = self.part1_audio
+        part2_audio  = self.part2_audio
+        audio_file   = self.audio_file
+        part1_video  = self.part1_video
+        part2_video  = self.part2_video
+        video_file   = self.video_file
 
-        video_ok = merge_video_files(self.part1_video, self.part2_video, self.video_file)
-        if video_ok:
-            print(f"InterviewScreen Q{self.question_num}: video merged successfully.")
-        else:
-            print(
-                f"InterviewScreen Q{self.question_num}: video merge failed. "
-                f"Part files preserved for recovery."
-            )
+        def _merge_in_background():
+            audio_ok = merge_audio_files(part1_audio, part2_audio, audio_file)
+            if audio_ok:
+                print(f"InterviewScreen Q{q_num}: audio merged successfully.")
+            else:
+                print(
+                    f"InterviewScreen Q{q_num}: audio merge failed. "
+                    f"Part files preserved for recovery."
+                )
 
-        if audio_ok and video_ok:
-            self._cleanup_part_files()
-        else:
-            print(
-                f"InterviewScreen Q{self.question_num}: one or more merges failed. "
-                f"Skipping cleanup to preserve recovery data."
-            )
+            video_ok = merge_video_files(part1_video, part2_video, video_file)
+            if video_ok:
+                print(f"InterviewScreen Q{q_num}: video merged successfully.")
+            else:
+                print(
+                    f"InterviewScreen Q{q_num}: video merge failed. "
+                    f"Part files preserved for recovery."
+                )
+
+            if audio_ok and video_ok:
+                for path in (part1_audio, part1_video, part2_audio, part2_video):
+                    if os.path.exists(path):
+                        try:
+                            os.remove(path)
+                        except Exception as e:
+                            print(f"_merge_in_background: could not remove {path}: {e}")
+            else:
+                print(
+                    f"InterviewScreen Q{q_num}: one or more merges failed. "
+                    f"Skipping cleanup to preserve recovery data."
+                )
+
+        merge_thread = threading.Thread(target=_merge_in_background, daemon=True)
+        merge_thread.start()
 
         self._finalize_response(followup_applied=True)
 
@@ -1105,9 +1235,9 @@ class InterviewScreen(BaseScreen):
                     if self.replay_button.check_click(event.pos):
                         if self.video_player:
                             self.video_player.restart()
-                    elif self.record_button.check_click(event.pos):
+                    elif self.buttons_unlocked and self.record_button.check_click(event.pos):
                         self.start_recording()
-                    elif self.skip_button and self.skip_button.check_click(event.pos):
+                    elif self.buttons_unlocked and self.skip_button and self.skip_button.check_click(event.pos):
                         self.skip_question()
 
                 elif self.state == 'recording':
@@ -1118,7 +1248,7 @@ class InterviewScreen(BaseScreen):
                     if self.replay_button.check_click(event.pos):
                         if self.video_player:
                             self.video_player.restart()
-                    elif self.record_button.check_click(event.pos):
+                    elif self.buttons_unlocked and self.record_button.check_click(event.pos):
                         self.start_followup_recording()
 
                 elif self.state == 'followup_recording':
@@ -1139,10 +1269,16 @@ class InterviewScreen(BaseScreen):
         elif self.state == 'preparation':
             if self.video_player:
                 self.video_player.update()
-            self.record_button.check_hover(pygame.mouse.get_pos())
-            self.replay_button.check_hover(pygame.mouse.get_pos())
-            if self.skip_button:
-                self.skip_button.check_hover(pygame.mouse.get_pos())
+                if self.video_player.has_ended and not self.buttons_unlocked:
+                    self.buttons_unlocked = True
+            elif not self.buttons_unlocked:
+                self.buttons_unlocked = True
+
+            if self.buttons_unlocked:
+                self.record_button.check_hover(pygame.mouse.get_pos())
+                self.replay_button.check_hover(pygame.mouse.get_pos())
+                if self.skip_button:
+                    self.skip_button.check_hover(pygame.mouse.get_pos())
 
         elif self.state == 'recording':
             self.duration = (current_time - self.start_time) / 1000.0
@@ -1153,8 +1289,14 @@ class InterviewScreen(BaseScreen):
         elif self.state == 'followup':
             if self.video_player:
                 self.video_player.update()
-            self.record_button.check_hover(pygame.mouse.get_pos())
-            self.replay_button.check_hover(pygame.mouse.get_pos())
+                if self.video_player.has_ended and not self.buttons_unlocked:
+                    self.buttons_unlocked = True
+            elif not self.buttons_unlocked:
+                self.buttons_unlocked = True
+
+            if self.buttons_unlocked:
+                self.record_button.check_hover(pygame.mouse.get_pos())
+                self.replay_button.check_hover(pygame.mouse.get_pos())
 
         elif self.state == 'followup_recording':
             current_extension = (current_time - self.start_time) / 1000.0
@@ -1222,9 +1364,10 @@ class InterviewScreen(BaseScreen):
                                 Typography.BODY_SMALL, card_w - 60,
                                 Colors.TEXT_LIGHT, False, True)
 
-        self.record_button.draw(self.screen)
+        if self.buttons_unlocked:
+            self.record_button.draw(self.screen)
 
-        if self.skip_button:
+        if self.buttons_unlocked and self.skip_button:
             self.skip_button.draw(self.screen)
 
     def draw_recording(self):
@@ -1290,12 +1433,13 @@ class InterviewScreen(BaseScreen):
 
         # In followup state the skip button is never shown, so center the
         # record button regardless of question number.
-        btn = self.record_button
-        centered_x = int(SCREEN_WIDTH * 0.725) - btn.rect.width // 2
-        original_x = btn.rect.x
-        btn.rect.x = centered_x
-        btn.draw(self.screen)
-        btn.rect.x = original_x
+        if self.buttons_unlocked:
+            btn = self.record_button
+            centered_x = int(SCREEN_WIDTH * 0.725) - btn.rect.width // 2
+            original_x = btn.rect.x
+            btn.rect.x = centered_x
+            btn.draw(self.screen)
+            btn.rect.x = original_x
 
     def draw_followup_recording(self):
         """

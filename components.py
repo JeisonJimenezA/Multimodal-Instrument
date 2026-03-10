@@ -170,13 +170,63 @@ class ProgressBar:
         screen.blit(text_surf, text_rect)
 
 
+def _parse_srt(srt_path):
+    """
+    Parse a .srt subtitle file into a list of timed subtitle entries.
+
+    Each entry is a dict with keys:
+        - 'start' (float): subtitle start time in seconds
+        - 'end'   (float): subtitle end time in seconds
+        - 'text'  (str):   subtitle text
+
+    Args:
+        srt_path (str): Path to the .srt file.
+
+    Returns:
+        list: List of subtitle entry dicts ordered by start time.
+              Returns an empty list if the file does not exist or cannot be parsed.
+    """
+    if not srt_path or not os.path.exists(srt_path):
+        return []
+
+    def _ts_to_seconds(ts):
+        ts = ts.replace(',', '.')
+        parts = ts.split(':')
+        return int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
+
+    subtitles = []
+    try:
+        with open(srt_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+
+        blocks = [b.strip() for b in content.strip().split('\n\n') if b.strip()]
+        for block in blocks:
+            lines = block.split('\n')
+            if len(lines) < 3:
+                continue
+            try:
+                start_str, end_str = lines[1].split(' --> ')
+                subtitles.append({
+                    'start': _ts_to_seconds(start_str.strip()),
+                    'end':   _ts_to_seconds(end_str.strip()),
+                    'text':  ' '.join(lines[2:]).strip(),
+                })
+            except Exception:
+                continue
+    except Exception as e:
+        print(f"_parse_srt: could not read {srt_path}: {e}")
+
+    return subtitles
+
+
 class VideoPlayer:
     """
-    Video player with synchronized audio playback.
+    Video player with synchronized audio playback and optional subtitle display.
 
-    This class implements a custom video player that handles video and audio
-    synchronization using OpenCV for video and Pygame's mixer for audio.
-    It supports basic playback controls and maintains frame timing.
+    Handles video and audio synchronization using OpenCV for video and Pygame's
+    mixer for audio. When a .srt path is provided via load_video(), subtitles are
+    rendered below the video rect while the video is playing. Subtitles are hidden
+    once playback ends.
 
     Attributes:
         rect (pygame.Rect): The video player's position and size
@@ -192,6 +242,8 @@ class VideoPlayer:
         frame_delay (float): Time between frames
         has_ended (bool): Whether playback has finished
         total_frames (int): Total number of frames in video
+        subtitles (list): Parsed subtitle entries from the .srt file
+        current_subtitle (str): Subtitle text currently on screen
 
     Args:
         x (int): X-coordinate of the player's top-left corner
@@ -213,17 +265,23 @@ class VideoPlayer:
         self.frame_delay = 0
         self.has_ended = False
         self.total_frames = 0
+        self.subtitles = []
+        self.current_subtitle = ""
         
-    def load_video(self, video_path, audio_path=None):
-        """Loads and prepares video/audio for synchronized playback.
-        
+    def load_video(self, video_path, audio_path=None, srt_path=None):
+        """
+        Load and prepare video, audio, and optional subtitles for playback.
+
         Args:
-            video_path (str): Path to the video file
+            video_path (str): Path to the video file.
             audio_path (str, optional): Path to a separate audio file.
-                If None, audio from video file is used. Defaults to None.
-        
+                If None, audio from the video file is used. Defaults to None.
+            srt_path (str, optional): Path to a .srt subtitle file.
+                If None or the file does not exist, no subtitles are shown.
+                Defaults to None.
+
         Returns:
-            bool: True if loading was successful, False otherwise
+            bool: True if loading was successful, False otherwise.
         """
         if not os.path.exists(video_path):
             return False
@@ -240,6 +298,8 @@ class VideoPlayer:
         self.audio_path = audio_path
         self.frame_count = 0
         self.has_ended = False
+        self.subtitles = _parse_srt(srt_path)
+        self.current_subtitle = ""
         
         # Set video framerate
         self.fps = self.cap.get(cv2.CAP_PROP_FPS)
@@ -283,13 +343,16 @@ class VideoPlayer:
         return True
     
     def update(self):
-        """Updates the current frame based on elapsed time.
-        
-        Updates video frame and audio playback position to maintain
-        synchronization. Should be called every frame.
-        
+        """
+        Update the current frame and active subtitle based on elapsed time.
+
+        Advances the video frame to maintain synchronization with the audio,
+        and sets current_subtitle to the subtitle entry whose time range
+        contains the current playback position. If no entry matches,
+        current_subtitle is set to an empty string. Should be called every frame.
+
         Returns:
-            bool: True if video is still playing, False if ended
+            bool: True if video is still playing, False if ended.
         """
         if not self.playing or not self.cap or not self.cap.isOpened():
             return self.playing
@@ -297,6 +360,14 @@ class VideoPlayer:
         current_time = pygame.time.get_ticks()
         elapsed = current_time - self.start_time
         expected_frame = int(elapsed * self.fps / 1000.0)
+
+        # Update active subtitle based on elapsed time in seconds
+        elapsed_seconds = elapsed / 1000.0
+        self.current_subtitle = ""
+        for entry in self.subtitles:
+            if entry['start'] <= elapsed_seconds <= entry['end']:
+                self.current_subtitle = entry['text']
+                break
         
         # Skip frames to maintain synchronization if needed
         frames_behind = expected_frame - self.frame_count
@@ -319,9 +390,12 @@ class VideoPlayer:
         return self.playing
     
     def restart(self):
-        """Restarts the video from the beginning.
-        
-        Resets both video and audio playback position to the start.
+        """
+        Restart the video from the beginning.
+
+        Resets video and audio playback position to the start and clears
+        current_subtitle so no subtitle is shown until the first matching
+        entry is reached in the next update() call.
         """
         if not self.video_path or not os.path.exists(self.video_path):
             return False
@@ -338,6 +412,7 @@ class VideoPlayer:
             self.playing = True
             self.has_ended = False
             self.start_time = pygame.time.get_ticks()
+            self.current_subtitle = ""
             
             # Load and prepare first frame
             ret, frame = self.cap.read()
@@ -361,10 +436,17 @@ class VideoPlayer:
         return False
         
     def draw(self, screen):
-        """Draws the current video frame.
-        
+        """
+        Draw the current video frame, playback indicators, progress bar,
+        and active subtitle.
+
+        The subtitle text stored in current_subtitle is rendered below the
+        progress bar using word-wrap constrained to the video rect width.
+        Subtitles are only shown while the video is playing; once playback
+        ends, current_subtitle is empty and nothing is rendered in that area.
+
         Args:
-            screen (pygame.Surface): The surface to draw the video frame on
+            screen (pygame.Surface): The surface to draw on.
         """
         # Dibujar frame del video
         if self.current_frame:
@@ -388,16 +470,45 @@ class VideoPlayer:
             bar_width = self.rect.width - 20
             bar_height = 6
             bar_x = self.rect.x + 10
-            bar_y = self.rect.bottom + 8 
-            
+            bar_y = self.rect.bottom + 8
+
             # Fondo de la barra
             bg_rect = pygame.Rect(bar_x, bar_y, bar_width, bar_height)
             pygame.draw.rect(screen, (200, 200, 200), bg_rect, border_radius=3)
-            
+
             # Progreso
             if progress > 0:
                 progress_rect = pygame.Rect(bar_x, bar_y, int(bar_width * progress), bar_height)
                 pygame.draw.rect(screen, Colors.PRIMARY, progress_rect, border_radius=3)
+
+        # Render active subtitle below the progress bar while video is playing
+        if self.playing and self.current_subtitle:
+            font_size  = Typography.BODY_MEDIUM
+            font       = pygame.font.SysFont('Arial', font_size)
+            max_width  = self.rect.width
+            sub_x      = self.rect.centerx
+            sub_y      = self.rect.bottom + 38
+
+            # Word-wrap the subtitle text to stay within the video width
+            words = self.current_subtitle.split(' ')
+            lines = []
+            current_line = []
+            for word in words:
+                test = ' '.join(current_line + [word])
+                if font.size(test)[0] <= max_width:
+                    current_line.append(word)
+                else:
+                    if current_line:
+                        lines.append(' '.join(current_line))
+                    current_line = [word]
+            if current_line:
+                lines.append(' '.join(current_line))
+
+            for line in lines:
+                surf = font.render(line, True, Colors.TEXT_DARK)
+                rect = surf.get_rect(center=(sub_x, sub_y))
+                screen.blit(surf, rect)
+                sub_y += font_size + 4
     
     def stop(self):
         """Stops video and audio playback.

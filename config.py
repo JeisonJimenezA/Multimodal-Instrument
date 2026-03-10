@@ -139,38 +139,50 @@ class Assets:
             # Order A: Interview first, then questionnaires
             'intro_video': os.path.join(BASE_DIR, 'Ana', 'intro.mp4'),
             'intro_audio': os.path.join(BASE_DIR, 'Ana', 'intro_audio.wav'),
+            'intro_srt':   os.path.join(BASE_DIR, 'Ana', 'intro.srt'),
             'formularios_video': os.path.join(BASE_DIR, 'Ana', 'formularios.mp4'),
             'formularios_audio': os.path.join(BASE_DIR, 'Ana', 'formularios_audio.wav'),
+            'formularios_srt':   os.path.join(BASE_DIR, 'Ana', 'formularios.srt'),
             # Order B: Questionnaires first, then interview
             'intro_cuestionarios_video': os.path.join(BASE_DIR, 'Ana', 'intro_cuestionarios.mp4'),
             'intro_cuestionarios_audio': os.path.join(BASE_DIR, 'Ana', 'intro_cuestionarios_audio.wav'),
+            'intro_cuestionarios_srt':   os.path.join(BASE_DIR, 'Ana', 'intro_cuestionarios.srt'),
             'intro_entrevista_video': os.path.join(BASE_DIR, 'Ana', 'intro_entrevista.mp4'),
             'intro_entrevista_audio': os.path.join(BASE_DIR, 'Ana', 'intro_entrevista_audio.wav'),
-            # Short-response standardization followup prompt (common to both orders)
+            'intro_entrevista_srt':   os.path.join(BASE_DIR, 'Ana', 'intro_entrevista.srt'),
+            # Short-response standardization followup prompt
             'followup_video': os.path.join(BASE_DIR, 'Ana', 'followup.mp4'),
             'followup_audio': os.path.join(BASE_DIR, 'Ana', 'followup_audio.wav'),
-            # Interview questions (common to both orders)
+            'followup_srt':   os.path.join(BASE_DIR, 'Ana', 'followup.srt'),
+            # Interview questions
             'videos': {f'q{i}': os.path.join(BASE_DIR, 'Ana', f'q{i}.mp4') for i in range(1, 5)},
             'audios': {f'q{i}': os.path.join(BASE_DIR, 'Ana', f'q{i}_audio.wav') for i in range(1, 5)},
+            'srts':   {f'q{i}': os.path.join(BASE_DIR, 'Ana', f'q{i}.srt') for i in range(1, 5)},
         },
         'David': {
             'image': os.path.join(BASE_DIR, 'David', 'David.jpg'),
             # Order A: Interview first, then questionnaires
             'intro_video': os.path.join(BASE_DIR, 'David', 'intro.mp4'),
             'intro_audio': os.path.join(BASE_DIR, 'David', 'intro_audio.wav'),
+            'intro_srt':   os.path.join(BASE_DIR, 'David', 'intro.srt'),
             'formularios_video': os.path.join(BASE_DIR, 'David', 'formularios.mp4'),
             'formularios_audio': os.path.join(BASE_DIR, 'David', 'formularios_audio.wav'),
+            'formularios_srt':   os.path.join(BASE_DIR, 'David', 'formularios.srt'),
             # Order B: Questionnaires first, then interview
             'intro_cuestionarios_video': os.path.join(BASE_DIR, 'David', 'intro_cuestionarios.mp4'),
             'intro_cuestionarios_audio': os.path.join(BASE_DIR, 'David', 'intro_cuestionarios_audio.wav'),
+            'intro_cuestionarios_srt':   os.path.join(BASE_DIR, 'David', 'intro_cuestionarios.srt'),
             'intro_entrevista_video': os.path.join(BASE_DIR, 'David', 'intro_entrevista.mp4'),
             'intro_entrevista_audio': os.path.join(BASE_DIR, 'David', 'intro_entrevista_audio.wav'),
-            # Short-response standardization followup prompt (common to both orders)
+            'intro_entrevista_srt':   os.path.join(BASE_DIR, 'David', 'intro_entrevista.srt'),
+            # Short-response standardization followup prompt
             'followup_video': os.path.join(BASE_DIR, 'David', 'followup.mp4'),
             'followup_audio': os.path.join(BASE_DIR, 'David', 'followup_audio.wav'),
-            # Interview questions (common to both orders)
+            'followup_srt':   os.path.join(BASE_DIR, 'David', 'followup.srt'),
+            # Interview questions
             'videos': {f'q{i}': os.path.join(BASE_DIR, 'David', f'q{i}.mp4') for i in range(1, 5)},
             'audios': {f'q{i}': os.path.join(BASE_DIR, 'David', f'q{i}_audio.wav') for i in range(1, 5)},
+            'srts':   {f'q{i}': os.path.join(BASE_DIR, 'David', f'q{i}.srt') for i in range(1, 5)},
         }
     }
 

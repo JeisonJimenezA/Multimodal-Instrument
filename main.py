@@ -20,7 +20,9 @@ Date: October 2025
 Modified: Added counterbalancing support
 """
 import pygame
+import pyaudio
 import sys
+import cv2
 import random
 from datetime import datetime
 
@@ -28,6 +30,50 @@ from datetime import datetime
 from config import *
 from screens import *
 from data_manager import DataManager, get_next_participant_id
+
+
+def check_devices():
+    """
+    Verify that the camera and microphone are available before starting a session.
+
+    Opens each device briefly to confirm it is accessible, then releases it
+    immediately. If one or both devices are unavailable, displays a blocking
+    error screen listing the missing devices and exits on user confirmation.
+    """
+    
+    missing = []
+
+    # Check camera
+    cap = cv2.VideoCapture(0)
+    if not cap.isOpened():
+        missing.append('Cámara')
+    else:
+        cap.release()
+
+    # Check microphone
+    try:
+        audio = pyaudio.PyAudio()
+        if audio.get_device_count() == 0:
+            missing.append('Micrófono')
+        else:
+            try:
+                stream = audio.open(
+                    format=pyaudio.paInt16,
+                    channels=1,
+                    rate=44100,
+                    input=True,
+                    frames_per_buffer=1024
+                )
+                stream.close()
+            except Exception:
+                missing.append('Micrófono')
+        audio.terminate()
+    except Exception:
+        missing.append('Micrófono')
+
+    if missing:
+        error_screen = DeviceErrorScreen(SCREEN, missing)
+        error_screen.run()
 
 def main():
     """
@@ -54,6 +100,9 @@ def main():
     
     # Configure display window
     pygame.display.set_caption('Evaluación de Bienestar Emocional')
+
+    # PHASE 0: Hardware Validation
+    check_devices()
     
     # PHASE 1: Demographic Data Collection
     demo_screen = DemographicScreen(SCREEN)
