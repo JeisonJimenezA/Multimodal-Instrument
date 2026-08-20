@@ -45,21 +45,28 @@ class OpenFaceWrapperParallel:
     MIN_CONFIDENCE = 0.5
     MIN_VALID_RATIO = 0.3
     
-    def __init__(self, 
-                 openface_exe_path=r"C:\IA\OpenFace\FeatureExtraction.exe",
+    def __init__(self,
+                 openface_exe_path=None,
                  use_subsampling=True,
                  target_fps=10,
                  max_workers=None):
         """
         Initialize the parallel OpenFace wrapper.
-        
+
         Args:
-            openface_exe_path (str): Path to OpenFace FeatureExtraction.exe
+            openface_exe_path (str): Path to OpenFace FeatureExtraction.exe.
+                If None, reads OPENFACE_EXE environment variable, falling back
+                to the default installation path on this machine.
             use_subsampling (bool): Enable video subsampling before processing
             target_fps (int): Target FPS when subsampling is enabled
-            max_workers (int): Maximum number of parallel workers. 
+            max_workers (int): Maximum number of parallel workers.
                               If None, uses cpu_count() - 1
         """
+        if openface_exe_path is None:
+            openface_exe_path = os.environ.get(
+                "OPENFACE_EXE",
+                r"C:\IA\OpenFace\FeatureExtraction.exe"
+            )
         self.openface_exe = openface_exe_path
         self.use_subsampling = use_subsampling
         self.target_fps = target_fps
