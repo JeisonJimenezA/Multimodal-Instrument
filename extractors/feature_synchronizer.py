@@ -159,7 +159,7 @@ class FeatureSynchronizerExcel:
                             audio_mfcc_csv: Optional[str] = None,
                             wav2vec_csv: Optional[str] = None,
                             transcription_json: Optional[str] = None,
-                            whisper_extractor=None,
+                            beto_extractor=None,
                             wav2vec_extractor=None) -> Dict[str, pd.DataFrame]:
         """
         Synchronize features from all modalities and organize by modality.
@@ -171,7 +171,7 @@ class FeatureSynchronizerExcel:
             audio_mfcc_csv (str, optional): Path to audio MFCC frames CSV
             wav2vec_csv (str, optional): Path to Wav2Vec2 embeddings CSV (deprecated, use wav2vec_extractor)
             transcription_json (str, optional): Path to transcription JSON (from Whisper)
-            whisper_extractor (WhisperExtractor, optional): Whisper extractor instance for BETO embeddings
+            beto_extractor (BETOExtractor, optional): BETO extractor instance for text embeddings
             wav2vec_extractor (Wav2VecExtractor, optional): Wav2Vec2 extractor instance for audio embeddings
             
         Returns:
@@ -248,9 +248,9 @@ class FeatureSynchronizerExcel:
                 transcription = transcription_segments[utt_idx].get('text', '').strip()
                 metadata['transcription'] = transcription
             
-            # Extract BETO embeddings from transcription using Whisper's BETO model
-            if transcription and whisper_extractor:
-                beto_embeddings = whisper_extractor.get_text_embeddings(transcription)
+            # Extract BETO embeddings from transcription
+            if transcription and beto_extractor:
+                beto_embeddings = beto_extractor.get_embeddings(transcription)
                 if beto_embeddings is not None:
                     beto_features = {'utterance_id': len(metadata_list) + 1}
                     # Add each embedding dimension as a feature
@@ -649,7 +649,7 @@ class FeatureSynchronizerExcel:
                     df.to_excel(writer, sheet_name=sheet_name, index=False)
                     print(f"        Sheet '{sheet_name}': {len(df)} rows × {len(df.columns)} columns")
         
-        print(f"[EXCEL] ✓ Saved successfully")
+        print(f"[EXCEL] Saved successfully")
     
     def _save_to_csv_folder(self, data_dict: Dict[str, pd.DataFrame], 
                            output_dir: str, base_name: str):
@@ -673,7 +673,7 @@ class FeatureSynchronizerExcel:
                          participant_folder: str,
                          recording_num: int,
                          output_dir: Optional[str] = None,
-                         whisper_extractor=None,
+                         beto_extractor=None,
                          wav2vec_extractor=None) -> bool:
         """
         Process a single recording and generate synchronized features.
@@ -682,7 +682,7 @@ class FeatureSynchronizerExcel:
             participant_folder (str): Path to participant folder
             recording_num (int): Recording number (1-4)
             output_dir (str, optional): Output directory
-            whisper_extractor (WhisperExtractor, optional): Whisper extractor for BETO embeddings
+            beto_extractor (BETOExtractor, optional): BETO extractor for text embeddings
             wav2vec_extractor (Wav2VecExtractor, optional): Wav2Vec2 extractor for audio embeddings
             
         Returns:
@@ -727,7 +727,7 @@ class FeatureSynchronizerExcel:
                 audio_mfcc_csv=audio_mfcc_csv if os.path.exists(audio_mfcc_csv) else None,
                 wav2vec_csv=None,
                 transcription_json=transcription_json if os.path.exists(transcription_json) else None,
-                whisper_extractor=whisper_extractor,
+                beto_extractor=beto_extractor,
                 wav2vec_extractor=wav2vec_extractor
             )
             
@@ -752,13 +752,13 @@ class FeatureSynchronizerExcel:
             traceback.print_exc()
             return False
     
-    def process_participant(self, participant_folder: str, whisper_extractor=None, wav2vec_extractor=None) -> Dict:
+    def process_participant(self, participant_folder: str, beto_extractor=None, wav2vec_extractor=None) -> Dict:
         """
         Process all recordings for a participant.
         
         Args:
             participant_folder (str): Path to participant folder
-            whisper_extractor (WhisperExtractor, optional): Whisper extractor for BETO embeddings
+            beto_extractor (BETOExtractor, optional): BETO extractor for text embeddings
             wav2vec_extractor (Wav2VecExtractor, optional): Wav2Vec2 extractor for audio embeddings
             
         Returns:
@@ -776,7 +776,7 @@ class FeatureSynchronizerExcel:
         
         # Process each recording (1-4)
         for recording_num in range(1, 5):
-            success = self.process_recording(participant_folder, recording_num, whisper_extractor=whisper_extractor, wav2vec_extractor=wav2vec_extractor)
+            success = self.process_recording(participant_folder, recording_num, beto_extractor=beto_extractor, wav2vec_extractor=wav2vec_extractor)
             
             stats['recordings'].append({
                 'recording': recording_num,

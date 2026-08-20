@@ -63,3 +63,9 @@ desktop.ini
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Inventario de corpus (contiene datos sensibles de participantes)
+inventario/
+
+# Exploración de datos
+notebooks/

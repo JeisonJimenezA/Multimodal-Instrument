@@ -85,12 +85,7 @@ class WhisperExtractor:
         
         # Load model
         self.model = self._load_model()
-        
-        # Load BETO for text embeddings
-        self.beto_tokenizer = None
-        self.beto_model = None
-        self._load_beto()
-        
+
         print(f"[INFO] WhisperExtractor initialized:")
         print(f"       Model: {self.model_size}")
         print(f"       Device: {self.device}")
@@ -305,28 +300,71 @@ class WhisperExtractor:
             print(f"[INFO] Transcribing: {Path(audio_path).name}")
             
             # Transcribe with faster-whisper
+            # Parameters optimized to prevent BOTH repetitions AND hallucinations
             segments, info = self.model.transcribe(
                 audio_path,
                 language=self.language,
                 beam_size=5,
-                vad_filter=True,  # Voice Activity Detection for better accuracy
-                vad_parameters=dict(min_silence_duration_ms=500)
+
+                # VAD: Filter out non-speech sections BEFORE transcription
+                vad_filter=True,
+                vad_parameters=dict(
+                    min_silence_duration_ms=300,    # Detect shorter silences
+                    speech_pad_ms=200,              # Padding around speech
+                    threshold=0.5,                  # VAD sensitivity (0.0-1.0)
+                ),
+
+                # KEEP context for temporal coherence, but prevent repetitions:
+                condition_on_previous_text=True,    # Maintains temporal consistency
+                repetition_penalty=1.2,             # Penalizes repeated tokens
+                no_repeat_ngram_size=3,             # Prevents repeating 3+ word phrases
+
+                # Anti-hallucination parameters:
+                compression_ratio_threshold=2.0,    # Stricter filter for repetitive output
+                log_prob_threshold=-0.5,            # Reject low-confidence segments
+                no_speech_threshold=0.5,            # More sensitive silence detection
+
+                # Hallucination detection (requires word_timestamps):
+                word_timestamps=True,               # Enable word-level timestamps
+                hallucination_silence_threshold=1.0,  # Skip hallucinations in 1s+ silence
             )
             
-            # Collect segments
+            # Collect and validate segments
             full_text = []
             segment_list = []
-            
+            audio_duration = info.duration
+
             for segment in segments:
-                full_text.append(segment.text.strip())
-                
+                text = segment.text.strip()
+                start = round(segment.start, 2)
+                end = round(segment.end, 2)
+
+                # VALIDATION: Skip segments with invalid timestamps
+                # 1. Skip if start is beyond audio duration
+                if start > audio_duration:
+                    print(f"[WARNING] Skipping hallucinated segment: '{text[:50]}...' (start={start}s > duration={audio_duration}s)")
+                    continue
+
+                # 2. Truncate end if it exceeds audio duration
+                if end > audio_duration + 0.5:  # 0.5s tolerance
+                    print(f"[WARNING] Truncating segment end from {end}s to {audio_duration}s")
+                    end = round(audio_duration, 2)
+
+                # 3. Skip suspiciously long segments (likely hallucinations)
+                segment_duration = end - start
+                if segment_duration > 30 and len(text.split()) < 10:
+                    print(f"[WARNING] Skipping suspicious segment: '{text}' ({segment_duration}s for {len(text.split())} words)")
+                    continue
+
+                full_text.append(text)
+
                 if self.with_timestamps:
                     segment_list.append({
-                        'start': round(segment.start, 2),
-                        'end': round(segment.end, 2),
-                        'text': segment.text.strip()
+                        'start': start,
+                        'end': end,
+                        'text': text
                     })
-            
+
             # Join all text
             transcription = ' '.join(full_text)
             
@@ -422,80 +460,6 @@ class WhisperExtractor:
             dict: Model sizes and their characteristics
         """
         return WhisperExtractor.MODEL_SIZES
-
-    def _load_beto(self):
-        """Load BETO model for Spanish text embeddings."""
-        try:
-            from transformers import AutoTokenizer, AutoModel
-            import torch
-            
-            print("[INFO] Loading BETO model for text embeddings...")
-            self.beto_tokenizer = AutoTokenizer.from_pretrained("dccuchile/bert-base-spanish-wwm-cased")
-            self.beto_model = AutoModel.from_pretrained("dccuchile/bert-base-spanish-wwm-cased")
-            
-            # Set to evaluation mode
-            self.beto_model.eval()
-            
-            # Move to GPU if available
-            if torch.cuda.is_available():
-                self.beto_model = self.beto_model.cuda()
-                print("[INFO] BETO model loaded on GPU")
-            else:
-                print("[INFO] BETO model loaded on CPU")
-                
-        except Exception as e:
-            print(f"[WARNING] Failed to load BETO model: {e}")
-            print("[INFO] Text embeddings will not be available")
-            self.beto_tokenizer = None
-            self.beto_model = None
-    
-    def get_text_embeddings(self, text: str):
-        """
-        Get BETO embeddings for text.
-        
-        Args:
-            text (str): Input text
-            
-        Returns:
-            numpy.ndarray: 768-dimensional embedding vector, or None if BETO not available
-        """
-        if self.beto_tokenizer is None or self.beto_model is None:
-            return None
-        
-        if not text or text.strip() == "" or text == "[no speech detected]":
-            return None
-        
-        try:
-            import torch
-            import numpy as np
-            
-            # Tokenize
-            inputs = self.beto_tokenizer(
-                text,
-                return_tensors="pt",
-                truncation=True,
-                max_length=512,
-                padding=True
-            )
-            
-            # Move to GPU if model is on GPU
-            if next(self.beto_model.parameters()).is_cuda:
-                inputs = {k: v.cuda() for k, v in inputs.items()}
-            
-            # Get embeddings
-            with torch.no_grad():
-                outputs = self.beto_model(**inputs)
-            
-            # Use [CLS] token embedding (first token)
-            embeddings = outputs.last_hidden_state[:, 0, :].cpu().numpy()[0]
-            
-            return embeddings
-            
-        except Exception as e:
-            print(f"[WARNING] Failed to get BETO embeddings: {e}")
-            return None
-
-
 
 def main():
     """

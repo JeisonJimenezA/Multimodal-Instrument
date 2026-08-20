@@ -1,15 +1,18 @@
 """
-OpenFace Wrapper for Facial Feature Extraction - PARALLEL VERSION (FIXED v2).
+OpenFace Wrapper for Facial Feature Extraction - PARALLEL VERSION (FIXED v3).
 
 This module provides parallelized processing for OpenFace FeatureExtraction,
 enabling batch processing of multiple videos using multiprocessing.
 
-FIXES APPLIED (v2):
+FIXES APPLIED (v3):
 - Uses ProcessPoolExecutor for real parallelism (not threading)
 - No Manager/Lock needed - ProcessPoolExecutor handles process isolation naturally
 - Consistent max_workers default (cpu_count - 1)
 - Removed timeout limitation (no artificial limits)
 - Fixed CSV naming to match video names exactly
+- CRITICAL FIX: Results are now returned in the SAME ORDER as input videos
+  (Previously, as_completed() returned results in completion order, causing
+  CSV files to be associated with wrong videos)
 
 IMPORTANT: This version avoids pickle issues by not using Manager().Lock().
 With ProcessPoolExecutor, each process has its own stdout, so thread-safe
@@ -17,7 +20,7 @@ printing is not needed.
 
 Author: Modified for parallel processing
 Date: October 2025
-Version: 2.1 (Fixed - No pickle issues)
+Version: 3.0 (Fixed - Correct result ordering)
 """
 
 import subprocess
@@ -395,28 +398,31 @@ class OpenFaceWrapperParallel:
     def batch_extract_features_concurrent(self, video_paths, output_base_dir):
         """
         Process multiple videos in parallel using ProcessPoolExecutor.
-        
+
         FIXED: Now uses ProcessPoolExecutor (not ThreadPoolExecutor) for real parallelism.
         FIXED: CSV naming matches video names exactly.
-        
+        FIXED v3: Results are returned in the SAME ORDER as input video_paths.
+
         Args:
             video_paths (list): List of video file paths
             output_base_dir (str): Base output directory
-            
+
         Returns:
-            list: Results for each video
+            list: Results for each video IN THE SAME ORDER as video_paths
         """
         print(f"\n{'='*60}")
-        print(f"BATCH PROCESSING - CONCURRENT PROCESSES (FIXED)")
+        print(f"BATCH PROCESSING - CONCURRENT PROCESSES (FIXED v3)")
         print(f"{'='*60}")
         print(f"Videos to process: {len(video_paths)}")
         print(f"Parallel workers: {self.max_workers}")
         print(f"{'='*60}\n")
-        
+
         start_time = time.time()
-        
-        results = []
-        
+
+        # FIXED v3: Use dictionary to maintain order mapping
+        # Key: video_path, Value: result
+        results_dict = {}
+
         # FIXED: Always use ProcessPoolExecutor for CPU-bound tasks
         with ProcessPoolExecutor(max_workers=self.max_workers) as executor:
             # Submit all tasks
@@ -426,29 +432,33 @@ class OpenFaceWrapperParallel:
                 output_dir = os.path.join(output_base_dir, video_name)
                 future = executor.submit(self.extract_features, video_path, output_dir)
                 future_to_video[future] = video_path
-            
-            # Collect results as they complete
+
+            # Collect results as they complete (order doesn't matter here)
             for future in as_completed(future_to_video):
                 video_path = future_to_video[future]
                 try:
                     result = future.result()
-                    results.append(result)
+                    # FIXED v3: Store result with its original video_path as key
+                    results_dict[video_path] = result
                 except Exception as e:
                     print(f"[ERROR] Exception processing {video_path}: {e}")
-                    results.append({
+                    results_dict[video_path] = {
                         'success': False,
                         'csv_path': None,
                         'video_path': None,
                         'error': str(e),
                         'subsampled': False,
                         'video_name': Path(video_path).name
-                    })
-        
+                    }
+
+        # FIXED v3: Reconstruct results list in ORIGINAL ORDER of video_paths
+        results = [results_dict[video_path] for video_path in video_paths]
+
         elapsed_time = time.time() - start_time
-        
+
         # Summary
         self._print_batch_summary(results, elapsed_time)
-        
+
         return results
     
     def batch_extract_features_sequential(self, video_paths, output_base_dir):
