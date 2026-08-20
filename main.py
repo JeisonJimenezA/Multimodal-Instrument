@@ -15,9 +15,6 @@ The application follows a sequential flow with counterbalancing:
 The system uses Pygame for the graphical interface and implements a screen-based
 navigation system where each screen handles its own state and logic.
 
-Author: Jeison Jimenez
-Date: October 2025
-Modified: Added counterbalancing support
 """
 import pygame
 import pyaudio

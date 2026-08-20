@@ -14,9 +14,6 @@ Components included:
 
 The components are designed to be resolution-independent and follow the application's
 design system defined in the config module.
-
-Author: Jeison Jimenez
-Date: October 2025
 """
 import pygame
 import cv2

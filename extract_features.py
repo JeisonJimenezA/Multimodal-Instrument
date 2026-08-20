@@ -12,10 +12,6 @@ The pipeline:
     4. Extracts audio features using OpenSmile and optionally Wav2Vec2
     5. Optionally generates Mel spectrogram visualizations
     6. Generates processing logs and statistics
-
-Author: Jeison Jimenez
-Date: October 2025
-Modified: Parallel processing version (FIXED v3 - Optional 4th recording)    
 """
 
 import os

@@ -22,13 +22,8 @@ Recording strategy for InterviewScreen:
     frame corruption that can occur when a file is read immediately after being written
     by the same process. When no followup is triggered, the single part file is renamed
     directly to the final path without invoking the merge pipeline.
-
-Author: Jeison Jimenez
-Date: October 2025
-Modified: November 2025 - Added short-response standardization protocol
-Modified: February 2026 - Replaced in-place merge with part-based recording strategy
-Modified: March 2026 - Added clinical antecedents field to DemographicScreen
 """
+
 import pygame
 import os
 import sys

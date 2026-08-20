@@ -11,11 +11,8 @@ Additionally, this module provides two module-level utility functions for mergin
 recorded files, used by the short-response standardization protocol:
 - merge_audio_files: Concatenates two WAV files into a single output file
 - merge_video_files: Concatenates two AVI files into a single output file
-
-Author: Jeison Jimenez
-Date: October 2025
-Modified: November 2025 - Added merge utilities for short-response protocol
 """
+
 import pyaudio
 import wave
 import cv2

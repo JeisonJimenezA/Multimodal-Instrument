@@ -17,6 +17,8 @@ Note:
     All paths are relative to the project root directory.
     Screen dimensions are automatically detected from the system.
 """
+
+
 import os
 import pygame
 
