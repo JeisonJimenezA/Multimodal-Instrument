@@ -1,22 +1,19 @@
 """
 Module for managing experimental data collection, storage, and export.
-
+ 
 This module provides functionality for:
 - Managing participant data and responses
 - Storing questionnaire responses (PHQ-9 and GAD-7)
 - Recording interview data with audio/video files
 - Generating Excel reports with all collected data
 - Creating unique participant IDs
-
-Author: Jeison Jimenez
-Date: October 2025
-Modified: November 2025 - Added followup_applied field for short-response protocol traceability
 """
+
 import os
 import pandas as pd
 from datetime import datetime
-
-
+ 
+ 
 class DataManager:
     """
     Manage the collection and storage of experimental data and generate Excel reports.
@@ -70,6 +67,9 @@ class DataManager:
                 - Sexo: Gender
                 - Programa: Academic program
                 - Semestre: Current semester
+                - Antecedentes: Self-reported history of depression and/or anxiety
+                    diagnosis or treatment. Possible values: 'Ninguno', 'Depresión',
+                    'Ansiedad', 'Depresión y ansiedad', 'Prefiero no responder'.
                 - Fecha_Registro: Registration date and time
                 - Personaje_Seleccionado: Selected virtual interviewer
                 - Orden_Experimental: Experimental order ('A' or 'B')
@@ -81,6 +81,7 @@ class DataManager:
             'Sexo': self.demo_info.get('Sexo', ''),
             'Programa': self.demo_info.get('Programa', ''),
             'Semestre': self.demo_info.get('Semestre', ''),
+            'Antecedentes': self.demo_info.get('Antecedentes', ''),
             'Fecha_Registro': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'Personaje_Seleccionado': self.character,
             'Orden_Experimental': self.experimental_order
@@ -128,12 +129,12 @@ class DataManager:
                                audio_file, video_file, followup_applied=False):
         """
         Add a recorded interview response with associated media files.
-
+ 
         The followup_applied flag is used to track whether the short-response
         standardization protocol was triggered for this question. This information
         enables post-hoc analysis of whether followup prompts influenced the
         acoustic, visual, or linguistic features extracted from the recordings.
-
+ 
         Args:
             question_num (int): Question number in the interview (1 to 4)
             item_text (str): Full text of the question presented to the participant
@@ -224,8 +225,8 @@ class DataManager:
         except Exception as e:
             print(f"Error al guardar datos: {e}")
             return False
-
-
+ 
+ 
 def get_next_participant_id():
     """
     Generate the next sequential participant ID.

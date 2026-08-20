@@ -27,6 +27,7 @@ Author: Jeison Jimenez
 Date: October 2025
 Modified: November 2025 - Added short-response standardization protocol
 Modified: February 2026 - Replaced in-place merge with part-based recording strategy
+Modified: March 2026 - Added clinical antecedents field to DemographicScreen
 """
 import pygame
 import os
@@ -164,8 +165,9 @@ class DemographicScreen(BaseScreen):
     Screen for collecting participant demographic information.
 
     This screen provides an interface for collecting basic demographic data
-    including age, gender, academic program, and semester. It uses interactive
-    selectors and text input fields.
+    including age, gender, academic program, semester, and self-reported clinical
+    history of depression and/or anxiety. It uses interactive selectors and text
+    input fields.
 
     Attributes:
         current_input (str): Current value in the age input field
@@ -173,13 +175,16 @@ class DemographicScreen(BaseScreen):
         selected_gender (int): Index of selected gender option
         selected_program (int): Index of selected program option
         selected_semester (int): Index of selected semester option
+        selected_antecedent (int): Index of selected clinical antecedent option
         gender_options (list): Available gender options
         program_options (list): Available program options
         semester_options (list): Available semester options
+        antecedent_options (list): Available options for self-reported clinical history
         input_rect (pygame.Rect): Age input field boundaries
         gender_rect (pygame.Rect): Gender selector boundaries
         program_rect (pygame.Rect): Program selector boundaries
         semester_rect (pygame.Rect): Semester selector boundaries
+        antecedent_rect (pygame.Rect): Clinical antecedent selector boundaries
         continue_button (Button): Continue button instance
         cursor_visible (bool): Text cursor blink state
         cursor_timer (int): Timer for cursor blinking
@@ -191,18 +196,54 @@ class DemographicScreen(BaseScreen):
         self.selected_gender = 0
         self.selected_program = 0
         self.selected_semester = 0
+        self.selected_antecedent = 0
 
         self.gender_options = ["Masculino", "Femenino", "No binario", "Prefiero no definirlo"]
         self.program_options = ["Ingenieria de Sistemas", "Psicologia", "Otro"]
         self.semester_options = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Egresado"]
+        self.antecedent_options = [
+            "Ninguno",
+            "Depresión",
+            "Ansiedad",
+            "Depresión y ansiedad",
+            "Prefiero no responder"
+        ]
 
         center_x = SCREEN_WIDTH // 2
-        self.input_rect = pygame.Rect(center_x - 200, int(SCREEN_HEIGHT * 0.35), 400, 50)
-        self.gender_rect = pygame.Rect(center_x - 200, int(SCREEN_HEIGHT * 0.45), 400, 50)
-        self.program_rect = pygame.Rect(center_x - 200, int(SCREEN_HEIGHT * 0.55), 400, 50)
-        self.semester_rect = pygame.Rect(center_x - 200, int(SCREEN_HEIGHT * 0.65), 400, 50)
-        self.continue_button = Button(center_x - 100, int(SCREEN_HEIGHT * 0.8), 200, 60,
-                                      "CONTINUAR", Typography.BODY_MEDIUM)
+
+        # Espaciado proporcional a la resolución:
+        # label_offset: distancia entre el label y su rect, basada en el tamaño de fuente
+        # pair_gap: espacio visible entre el borde inferior de un rect y el label del siguiente
+        # pair_height: altura total de cada par (label_offset + rect height)
+        label_offset = int(Typography.BODY_MEDIUM * 1.5)
+        pair_gap = int(SCREEN_HEIGHT * 0.018)
+        pair_height = label_offset + 50
+        start_y = int(SCREEN_HEIGHT * 0.30)
+
+        self.input_rect = pygame.Rect(
+            center_x - 200,
+            start_y + label_offset,
+            400, 50)
+        self.gender_rect = pygame.Rect(
+            center_x - 200,
+            start_y + (pair_height + pair_gap) * 1 + label_offset,
+            400, 50)
+        self.program_rect = pygame.Rect(
+            center_x - 200,
+            start_y + (pair_height + pair_gap) * 2 + label_offset,
+            400, 50)
+        self.semester_rect = pygame.Rect(
+            center_x - 200,
+            start_y + (pair_height + pair_gap) * 3 + label_offset,
+            400, 50)
+        self.antecedent_rect = pygame.Rect(
+            center_x - 200,
+            start_y + (pair_height + pair_gap) * 4 + label_offset,
+            400, 50)
+        self.continue_button = Button(
+            center_x - 100,
+            start_y + (pair_height + pair_gap) * 4 + label_offset + 50 + pair_gap * 3,
+            200, 60, "CONTINUAR", Typography.BODY_MEDIUM)
 
         self.cursor_visible = True
         self.cursor_timer = 0
@@ -230,7 +271,8 @@ class DemographicScreen(BaseScreen):
                             'Edad': self.current_input.strip(),
                             'Sexo': self.gender_options[self.selected_gender],
                             'Programa': self.program_options[self.selected_program],
-                            'Semestre': self.semester_options[self.selected_semester]
+                            'Semestre': self.semester_options[self.selected_semester],
+                            'Antecedentes': self.antecedent_options[self.selected_antecedent]
                         }
                         self.running = False
                     else:
@@ -247,6 +289,9 @@ class DemographicScreen(BaseScreen):
                 if self.semester_rect.collidepoint(event.pos):
                     direction = -1 if event.pos[0] < center_x else 1
                     self.selected_semester = (self.selected_semester + direction) % len(self.semester_options)
+                if self.antecedent_rect.collidepoint(event.pos):
+                    direction = -1 if event.pos[0] < center_x else 1
+                    self.selected_antecedent = (self.selected_antecedent + direction) % len(self.antecedent_options)
 
             if event.type == KEYDOWN and self.input_active:
                 if event.key == K_BACKSPACE:
@@ -282,6 +327,9 @@ class DemographicScreen(BaseScreen):
         self._draw_selector(self.program_rect, "Programa:", self.program_options[self.selected_program])
         self._draw_selector(self.semester_rect, "Semestre:", self.semester_options[self.selected_semester])
 
+        self._draw_selector(self.antecedent_rect, "Antecedentes Diagnosticados:",
+                            self.antecedent_options[self.selected_antecedent])
+
         self.continue_button.draw(self.screen)
 
     def _draw_input_field(self, rect, label, text, active, show_cursor):
@@ -295,7 +343,8 @@ class DemographicScreen(BaseScreen):
             active (bool): Whether the field currently has focus
             show_cursor (bool): Whether the blinking cursor is in its visible phase
         """
-        draw_text(self.screen, label, (rect.x, rect.y - 35),
+        label_offset = int(Typography.BODY_MEDIUM * 1.5)
+        draw_text(self.screen, label, (rect.x, rect.y - label_offset),
                   Typography.BODY_MEDIUM, Colors.TEXT_DARK, True)
         pygame.draw.rect(self.screen, Colors.SECONDARY, rect, border_radius=5)
         border_color = Colors.PRIMARY if active else Colors.BORDER
@@ -319,7 +368,8 @@ class DemographicScreen(BaseScreen):
             label (str): Label text displayed above the selector
             value (str): Currently selected value to display
         """
-        draw_text(self.screen, label, (rect.x, rect.y - 35),
+        label_offset = int(Typography.BODY_MEDIUM * 1.5)
+        draw_text(self.screen, label, (rect.x, rect.y - label_offset),
                   Typography.BODY_MEDIUM, Colors.TEXT_DARK, True)
         pygame.draw.rect(self.screen, Colors.SECONDARY, rect, border_radius=5)
         pygame.draw.rect(self.screen, Colors.BORDER, rect, 2, border_radius=5)
