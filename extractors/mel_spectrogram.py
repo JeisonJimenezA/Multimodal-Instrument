@@ -12,9 +12,6 @@ The extractor:
 
 Note: Only PNG visualization is generated. For numeric features, use the
 existing MFCC extraction in OpenSmile.
-
-Author: Jeison Jimenez
-Date: October 2025
 """
 
 import os

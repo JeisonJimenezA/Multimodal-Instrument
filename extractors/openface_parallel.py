@@ -17,10 +17,6 @@ FIXES APPLIED (v3):
 IMPORTANT: This version avoids pickle issues by not using Manager().Lock().
 With ProcessPoolExecutor, each process has its own stdout, so thread-safe
 printing is not needed.
-
-Author: Modified for parallel processing
-Date: October 2025
-Version: 3.0 (Fixed - Correct result ordering)
 """
 
 import subprocess

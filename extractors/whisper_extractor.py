@@ -13,10 +13,6 @@ Key Features:
     - Spanish language optimization
     - Robust error handling
     - Multiple download strategies for Hugging Face models
-
-Author: Jeison Jimenez
-Date: October 2025
-Updated: October 2025 - Added authentication handling for HF models
 """
 
 import os

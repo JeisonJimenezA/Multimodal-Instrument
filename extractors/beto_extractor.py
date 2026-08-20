@@ -10,9 +10,6 @@ Key Features:
     - Uses [CLS] token for sentence-level representation
     - Automatic GPU/CPU detection
     - Optimized for utterance-level text embedding
-
-Author: Jeison Jimenez
-Date: May 2026
 """
 
 import os

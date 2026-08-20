@@ -13,9 +13,6 @@ Excel Structure:
     - Sheet "Texto": Text embeddings (from BETO)
     - Sheet "Wav2Vec2": Deep learning embeddings (if available)
     - Sheet "Summary": Overview statistics
-
-Author: Jeison Jimenez
-Date: January 2026
 """
 
 import os
