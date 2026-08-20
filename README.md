@@ -60,6 +60,7 @@ graph LR
         subgraph Default[Enabled by default]
             WSP[whisper_extractor]
             SYNC[feature_synchronizer]
+            BETO[beto_extractor]
         end
         subgraph Optional[Optional]
             W2V[wav2vec_extractor]
@@ -104,7 +105,8 @@ multimodal_instrument/
 │   ├── opensmile_extractor.py  # Acoustic features eGeMAPSv02 (required)
 │   ├── whisper_extractor.py    # Spanish transcription (enabled by default)
 │   ├── feature_synchronizer.py # VAD-based multimodal alignment (enabled by default)
-│   ├── wav2vec_extractor.py    # Deep learning embeddings (optional)
+│   ├── beto_extractor.py       # Spanish text embeddings via BETO (enabled by default)
+│   ├── wav2vec_extractor.py    # Deep learning audio embeddings (optional)
 │   └── mel_spectrogram.py      # Audio visualization (optional)
 │
 ├── assets/                     # Multimedia assets (user-provided)
@@ -208,25 +210,37 @@ python extract_features.py --use-wav2vec --use-mel-spectrogram
 python extract_features.py --no-whisper --no-sync
 ```
 
+**Alternative:** Set the `OPENFACE_EXE` environment variable to avoid passing `--openface` every time.
+
+### 3. Re-synchronize (without re-extracting)
+
+Use this after manually correcting transcriptions, or to add Wav2Vec2/BETO embeddings to an already-extracted dataset. Reads existing features and regenerates the synchronized Excel files:
+
+```bash
+python extract_features.py --sync-only --use-wav2vec
+python extract_features.py --sync-only --use-wav2vec --participant UTB_001_20250101_120000
+```
+
 **Common options:**
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `--openface` | Path to OpenFace executable | — |
+| `--openface` | Path to OpenFace executable | `OPENFACE_EXE` env var |
+| `--sync-only` | Skip extraction, regenerate embeddings + Excel | False |
 | `--participant` | Process single participant | All pending |
 | `--max-workers` | Parallel workers | CPU − 1 |
 | `--use-wav2vec` | Wav2Vec2 embeddings | False |
-| `--no-whisper` | Disable transcription | Enabled |
+| `--no-whisper` | Disable transcription (on by default) | — |
 | `--whisper-model` | tiny / base / small / medium / large-v3 | small |
 | `--use-mel-spectrogram` | Mel spectrogram PNG | False |
-| `--no-sync` | Disable multimodal synchronizer | Enabled |
+| `--no-sync` | Disable multimodal synchronizer (on by default) | — |
 | `--target-fps` | Video subsampling target | 10 |
 
 ---
 
 ## Data Output
 
-### Excel Report (5 sheets)
+### Collection Report (`datos_experimento_*.xlsx`) — 5 sheets
 
 | Sheet | Contents |
 |-------|----------|
@@ -242,10 +256,25 @@ python extract_features.py --no-whisper --no-sync
 |-----------|--------|--------|
 | OpenFace | 35 AUs + head pose + gaze (~700 features/frame, 10 FPS) | CSV |
 | OpenSmile | eGeMAPS 88 LLDs + functionals + MFCC | CSV |
-| Wav2Vec2 | Frame-level (T × 1024) + aggregated (6144-dim) | NPY |
-| Whisper | Spanish transcription with word-level timestamps | TXT / JSON |
+| Wav2Vec2 | Frame-level (T × 1024) + utterance-level aggregated (6144-dim) | NPY + Excel |
+| Whisper | Spanish transcription with timestamps; supports manual correction | TXT / JSON |
+| BETO | Utterance-level Spanish text embeddings (768-dim, `bert-base-spanish-wwm-cased`) | Excel |
 | Mel Spectrogram | 128 mel bands, 16kHz, 80–8000 Hz | PNG |
-| Synchronizer | VAD-segmented utterances with aligned modalities | Excel |
+| Synchronizer | VAD-segmented utterances with all modalities aligned per utterance | Excel |
+
+### Synchronized Excel Structure
+
+One file per question (`synchronized_Q0N.xlsx`), with the following sheets:
+
+| Sheet | Contents |
+|-------|----------|
+| `metadata` | Utterance index, start/end times, duration, transcription text |
+| `Video` | OpenFace AU intensities and head pose per utterance (mean-aggregated) |
+| `Audio_eGeMAPS` | eGeMAPS LLD features per utterance |
+| `Audio_MFCC` | MFCC features per utterance |
+| `Wav2Vec2` | Aggregated Wav2Vec2 embeddings per utterance (6144-dim) |
+| `Texto` | BETO embeddings per utterance (768-dim); omitted if no speech |
+| `summary` | Per-utterance summary with modality availability flags |
 
 ---
 
@@ -274,6 +303,7 @@ Edit `config.py` to modify:
 - **OpenSmile**: Eyben et al. (2010). openSMILE. *ACM MM*.
 - **Wav2Vec2**: Baevski et al. (2020). wav2vec 2.0. *NeurIPS*.
 - **Whisper**: Radford et al. (2022). Robust Speech Recognition via Large-Scale Weak Supervision. *OpenAI*.
+- **BETO**: Canete et al. (2020). Spanish Pre-Trained BERT Model and Evaluation Data. *PML4DC @ ICLR*.
 
 ---
 
